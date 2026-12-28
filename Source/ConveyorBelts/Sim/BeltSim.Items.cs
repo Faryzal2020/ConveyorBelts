@@ -29,17 +29,17 @@ namespace ConveyorBelts.Sim
         static bool HasEntrySpace(BeltCell b)
         {
             int n = b.Items.Count;
-            return n < ItemsPerTile && (n == 0 || b.Items[n - 1].Progress >= MinGap - Eps);
+            return n < CapacityOf(b) && (n == 0 || b.Items[n - 1].Progress >= MinGap - Eps);
         }
 
         public bool CanInsert(Cell belt, Dir fromSide)
-            => Belts.TryGetValue(belt, out var b) && b.Dir != fromSide && HasEntrySpace(b);
+            => Belts.TryGetValue(belt, out var b) && b.Dir != fromSide && AcceptsInsert(b, fromSide) && HasEntrySpace(b);
 
         public bool TryInsert(Cell belt, Dir fromSide, long handle, int count)
         {
             EnsureDrivers();
             if (!Belts.TryGetValue(belt, out var b)) return false;
-            if (count <= 0 || b.Dir == fromSide || count > SpecOf(b).MaxStack || !HasEntrySpace(b)) return false;
+            if (count <= 0 || b.Dir == fromSide || !AcceptsInsert(b, fromSide) || count > SpecOf(b).MaxStack || !HasEntrySpace(b)) return false;
             b.Items.Add(new BeltItem { Handle = handle, Count = count, Progress = 0f, EnteredFrom = fromSide });
             return true;
         }
@@ -61,10 +61,10 @@ namespace ConveyorBelts.Sim
             return true;
         }
 
-        /// <summary>The belt's front item once it has reached the tile's end (progress ≥ 1 − Eps), else false.</summary>
+        /// <summary>The belt's front item once it has reached the tile's end (progress ≥ length − Eps), else false.</summary>
         public bool TryGetEndItem(Cell belt, out BeltItem item)
         {
-            if (Belts.TryGetValue(belt, out var b) && b.Items.Count > 0 && b.Items[0].Progress >= 1f - Eps)
+            if (Belts.TryGetValue(belt, out var b) && b.Items.Count > 0 && b.Items[0].Progress >= LenOf(b) - Eps)
             {
                 item = b.Items[0]; return true;
             }
@@ -122,10 +122,11 @@ namespace ConveyorBelts.Sim
                 {
                     var c = advStack[advStack.Count - 1];
                     var cb = Belts[c];
-                    if (Belts.TryGetValue(c.Step(cb.Dir), out var rb) && rb.Items.Count > 0 && !rb.Visiting
+                    var front = FrontOf(c, cb);
+                    if (Belts.TryGetValue(front, out var rb) && rb.Items.Count > 0 && !rb.Visiting
                         && rb.AdvStamp != tickNo && LineRunning(rb.LineId))
                     {
-                        rb.Visiting = true; advStack.Add(c.Step(cb.Dir));
+                        rb.Visiting = true; advStack.Add(front);
                         continue;
                     }
                     advStack.RemoveAt(advStack.Count - 1);
@@ -145,7 +146,9 @@ namespace ConveyorBelts.Sim
                 {
                     var d = (Dir)((start + k) & 3);
                     if ((mask & (1 << (int)d)) == 0) continue;
-                    if (!TryTransfer(r.Step(d), d, target)) continue;
+                    // The rear side of a linked exit is its tunnel, not the surface cell behind it.
+                    var src = d == target.Dir.Opposite() ? RearOf(r, target) : r.Step(d);
+                    if (!TryTransfer(src, d, target)) continue;
                     target.LastFrom = d; target.HasLast = true;
                     break;
                 }
@@ -159,11 +162,13 @@ namespace ConveyorBelts.Sim
         void AdvanceTile(Cell cell, BeltCell b)
         {
             float speed = SpecOf(b).TilesPerTick;
-            float limit = 1f;
+            float len = LenOf(b);   // 1, or 1 + buried tiles for a tunnel entrance
+            float limit = len;
+            var front = FrontOf(cell, b);
             // Don't advance into the space of the item ahead on the receiving belt.
-            if (Belts.TryGetValue(cell.Step(b.Dir), out var rb) && rb.Dir != b.Dir.Opposite() && rb.Items.Count > 0)
+            if (Belts.TryGetValue(front, out var rb) && rb.Dir != b.Dir.Opposite() && rb.Items.Count > 0)
             {
-                float cap = MinGap + rb.Items[rb.Items.Count - 1].Progress;
+                float cap = (len - 1f) + MinGap + rb.Items[rb.Items.Count - 1].Progress;
                 if (cap < limit) limit = cap;
             }
             for (int i = 0; i < b.Items.Count; i++)
@@ -177,16 +182,16 @@ namespace ConveyorBelts.Sim
                     p = Center;   // held at the gate until the host takes or releases it
                     gateWaiting.Add((cell, it.Handle));
                 }
-                else if (p >= 1f - Eps && limit >= 1f - Eps) p = 1f;
+                else if (p >= len - Eps && limit >= len - Eps) p = len;
                 if (p < it.Progress) p = it.Progress;
                 it.Progress = p;
                 b.Items[i] = it;
                 limit = p - MinGap;
             }
-            if (b.Items[0].Progress >= 1f - Eps)
+            if (b.Items[0].Progress >= len - Eps && !Sealed(b))
             {
                 var dir = b.Dir;
-                var r = cell.Step(dir);
+                var r = front;
                 if (!Belts.ContainsKey(r)) endWaiting.Add((cell, b.Items[0].Handle));
                 else
                 {
@@ -199,9 +204,9 @@ namespace ConveyorBelts.Sim
         bool TryTransfer(Cell src, Dir fromSide, BeltCell target)
         {
             var sb = Belts[src];
-            if (sb.Items.Count == 0 || sb.Items[0].Progress < 1f - Eps) return false;
+            if (sb.Items.Count == 0 || sb.Items[0].Progress < LenOf(sb) - Eps) return false;
             var item = sb.Items[0];
-            if (target.Dir == fromSide || !HasEntrySpace(target)) return false;
+            if (target.Dir == fromSide || !Accepts(target, fromSide) || !HasEntrySpace(target)) return false;
             if (sb.FrontFiltered && !host.MayLeaveFront(src, item.Handle)) return false;
             int max = SpecOf(target).MaxStack;
             if (item.Count > max)

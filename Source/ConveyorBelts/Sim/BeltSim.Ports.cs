@@ -56,7 +56,7 @@ namespace ConveyorBelts.Sim
         /// <summary>The centre is free: fewer than two items, none within the minimum gap of the centre.</summary>
         public bool CanInsertCenter(Cell c)
         {
-            if (!Belts.TryGetValue(c, out var b) || b.Items.Count >= ItemsPerTile) return false;
+            if (!Belts.TryGetValue(c, out var b) || b.End != TunnelEnd.None || b.Items.Count >= ItemsPerTile) return false;
             for (int i = 0; i < b.Items.Count; i++)
             {
                 float d = b.Items[i].Progress - Center;

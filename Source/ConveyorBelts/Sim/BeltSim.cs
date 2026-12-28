@@ -19,6 +19,10 @@ namespace ConveyorBelts.Sim
             public bool HasLast;
             public int AdvStamp;     // tick number this tile last advanced
             public bool Visiting;    // scratch for ordered advance
+            public TunnelEnd End;    // an underground port tile (BeltSim.Tunnels.cs)
+            public bool Linked;      // the port has its partner
+            public int Buried;       // buried tiles of the linked pair (both ends)
+            public Cell Partner;     // the other end, valid when Linked
         }
 
         readonly IBeltHost host;
@@ -42,6 +46,7 @@ namespace ConveyorBelts.Sim
         public void RemoveBelt(Cell c, List<BeltItem> dropped)
         {
             if (!Belts.TryGetValue(c, out var b)) return;
+            if (b.Linked) UnlinkTunnel(c, dropped);   // a tunnel never outlives one of its ends
             if (dropped != null) dropped.AddRange(b.Items);
             Belts.Remove(c);
             linesDirty = true;
