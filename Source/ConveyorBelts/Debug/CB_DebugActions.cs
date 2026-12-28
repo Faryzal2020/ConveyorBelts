@@ -372,10 +372,11 @@ namespace ConveyorBelts
             int n = comp.PerfTickSamples, f = comp.PerfDrawSamples;
             double tick = n > 0 ? comp.PerfSimTicks * ms / n : 0, whole = n > 0 ? comp.PerfCompTicks * ms / n : 0;
             double motorsMs = n > 0 ? comp.PerfMotorTicks * ms / n : 0;
+            double portsMs = n > 0 ? comp.PerfPortTicks * ms / n : 0;
             double inView = f > 0 ? (double)comp.PerfDrawnItems / f : 0;
             double draw = f > 0 ? comp.PerfDrawTicks * ms / f : 0, frame = f > 0 ? comp.PerfFrameSeconds * 1000.0 / f : 0;
             Log.Message($"[CB perf] tick avg {tick:0.000} ms, draw avg {draw:0.000} ms ({inView:0} items in view) over {n} ticks/{f} frames "
-                + $"(Sim.Tick max {comp.PerfSimMax * ms:0.00} ms; whole MapComponentTick {whole:0.000} ms; motor Thing ticks {motorsMs:0.000} ms/tick; frame avg {frame:0.00} ms = {(frame > 0 ? 1000.0 / frame : 0):0} fps; belts {comp.Sim.BeltCount}, items {comp.Store.Count})");
+                + $"(Sim.Tick max {comp.PerfSimMax * ms:0.00} ms; whole MapComponentTick {whole:0.000} ms; motor Thing ticks {motorsMs:0.000} ms/tick; port pass {portsMs:0.000} ms/tick; frame avg {frame:0.00} ms = {(frame > 0 ? 1000.0 / frame : 0):0} fps; belts {comp.Sim.BeltCount}, items {comp.Store.Count})");
             comp.ResetPerf();
         }
 

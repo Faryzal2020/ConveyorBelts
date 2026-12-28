@@ -46,6 +46,7 @@ namespace ConveyorBelts
             }
             base.DeSpawn(mode);
             if (dropped != null && dropped.Count > 0) comp.DropItems(cell, dropped);
+            RefreshAround(comp, cell);   // the belts beside this one now face something else
         }
 
         /// <summary>Turns the belt in place: its items stay on the tile and every port stays on its side.</summary>

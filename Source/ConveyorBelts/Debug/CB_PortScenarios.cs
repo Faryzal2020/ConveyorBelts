@@ -1,0 +1,299 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using ConveyorBelts.Sim;
+using LudeonTK;
+using RimWorld;
+using Verse;
+
+namespace ConveyorBelts
+{
+    /// <summary>
+    /// Test-only debug actions: small belt lines that exercise the ports (design §8), built on a cleared area near the
+    /// map centre, and a report that logs where every stack ended up. Driven headless through RimTestHarness.
+    /// </summary>
+    public static class CB_PortScenarios
+    {
+        const string Cat = "Conveyor Belts";
+
+        sealed class Row
+        {
+            public string Label;
+            public IntVec3 Start;                 // first belt tile
+            public List<Building_Belt> Belts;
+            public CellRect Area;
+        }
+
+        // Never saved: the rows of the last build, per game session.
+        static readonly List<Row> rows = new List<Row>();
+        static Map rowsMap;
+
+        static void ForcePower(Thing t, bool on)
+        {
+            var pw = t?.TryGetComp<CompPowerTrader>();
+            if (pw != null) pw.PowerOn = on;
+        }
+
+        static Thing Building(Map map, string defName, IntVec3 cell, Rot4 rot)
+        {
+            var def = DefDatabase<ThingDef>.GetNamed(defName);
+            var t = ThingMaker.MakeThing(def, def.MadeFromStuff ? GenStuff.DefaultStuffFor(def) : null);
+            t.SetFactionDirect(Faction.OfPlayer);
+            return GenSpawn.Spawn(t, cell, map, rot);
+        }
+
+        static string ShelfDef => DefDatabase<ThingDef>.GetNamedSilentFail("ShelfSmall") != null ? "ShelfSmall" : "Shelf";
+
+        static Thing Shelf(Map map, IntVec3 cell) => Building(map, ShelfDef, cell, Rot4.North);
+
+        static void Put(Map map, IntVec3 cell, ThingDef def, int n)
+        {
+            var t = ThingMaker.MakeThing(def);
+            t.stackCount = n;
+            if (!GenPlace.TryPlaceThing(t, cell, map, ThingPlaceMode.Direct))
+                Log.Warning($"[CB] scenario: could not place {def.defName} x{n} at {cell}");
+        }
+
+        /// <summary>len east-heading belts from start, with a powered motor of the given def behind the first tile.</summary>
+        static List<Building_Belt> Line(Map map, IntVec3 start, int len, string motorDef = "CB_BeltMotor")
+        {
+            var list = new List<Building_Belt>();
+            for (int i = 0; i < len; i++)
+                list.Add((Building_Belt)BeltGizmos.SpawnBelt(BeltGizmos.BeltDef, start + new IntVec3(i, 0, 0), Rot4.East, map, null));
+            ForcePower(Building(map, motorDef, start + IntVec3.West, Rot4.East), true);
+            return list;
+        }
+
+        /// <summary>Sets a port's filter as the Config tab would: whitelist or blacklist, listing defs.</summary>
+        static void Filter(Building_Belt b, PortSide side, bool whitelist, params ThingDef[] defs)
+        {
+            var p = b.Port(side);
+            p.Whitelist = whitelist;
+            foreach (var d in defs) p.Filter.SetAllow(d, true);
+            b.Notify_PortEdited(side);
+        }
+
+        static void InputAll(Building_Belt b, PortSide side)
+        {
+            b.SetMode(side, PortMode.Input);
+            Filter(b, side, whitelist: false);
+        }
+
+        static Row RowOf(string letter) => rows.FirstOrDefault(r => r.Label.StartsWith(letter));
+
+        [DebugAction(Cat, "Test: build port scenarios", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+        static void Build()
+        {
+            var map = CurMap();
+            const int W = 16, H = 48;
+            IntVec3 o = IntVec3.Invalid;
+            for (int r = 0; r < 110 && !o.IsValid; r++)
+                foreach (var c in GenRadial.RadialCellsAround(map.Center, r, true))
+                {
+                    var rect = new CellRect(c.x, c.z, W, H);
+                    if (rect.InBounds(map) && rect.Cells.All(x => x.GetTerrain(map).passability != Traversability.Impassable && !x.Fogged(map)
+                                                                   && !x.GetThingList(map).Any(t => t.Faction == Faction.OfPlayer || !t.def.destroyable)))
+                    { o = c; break; }
+                }
+            if (!o.IsValid) { Log.Warning($"[CB] no {W}x{H} area on passable terrain"); return; }
+            foreach (var x in new CellRect(o.x, o.z, W, H))
+            {
+                foreach (var t in x.GetThingList(map).Where(t => !(t is Pawn) && t.def.destroyable).ToList()) t.Destroy();
+                if (!x.GetTerrain(map).affordances.Contains(TerrainAffordanceDefOf.Light)) map.terrainGrid.SetTerrain(x, TerrainDefOf.Soil);
+                map.roofGrid.SetRoof(x, null);
+            }
+            foreach (var pawn in map.mapPawns.FreeColonistsSpawned)
+                if (pawn.drafter != null) pawn.drafter.Drafted = true;   // keep haulers away from the rows
+            rows.Clear();
+            rowsMap = map;
+
+            var steel = ThingDefOf.Steel; var wood = ThingDefOf.WoodLog;
+            int n = 0;
+            Row New(string label, int len, string motor = "CB_BeltMotor")
+            {
+                var start = new IntVec3(o.x + 4, 0, o.z + 3 + n++ * 5);
+                var row = new Row { Label = label, Start = start, Belts = Line(map, start, len, motor), Area = new CellRect(start.x - 2, start.z - 2, len + 5, 5) };
+                rows.Add(row);
+                return row;
+            }
+            IntVec3 Up(Row r, int i) => r.Start + new IntVec3(i, 0, 1);      // the cell on the left of tile i (belts head east)
+            IntVec3 Down(Row r, int i) => r.Start + new IntVec3(i, 0, -1);   // on its right
+            IntVec3 End(Row r) => r.Start + new IntVec3(r.Belts.Count, 0, 0);
+
+            // A: shelf -> side input -> belt -> front port -> shelf.
+            var a = New("A shelf>input>belt>front port>shelf", 6);
+            Shelf(map, Up(a, 1)); Put(map, Up(a, 1), steel, 75);
+            a.Belts[1].SetMode(PortSide.Left, PortMode.Input); Filter(a.Belts[1], PortSide.Left, true, steel);
+            Shelf(map, End(a));
+
+            // B: the same, nothing set: the side opens by itself as an output that allows nothing.
+            var b = New("B untouched side beside a shelf", 6);
+            Shelf(map, Up(b, 1)); Put(map, Up(b, 1), steel, 75);
+            Shelf(map, End(b));
+
+            // C: sorter. Wood leaves at tile 3 until that shelf is full, then passes on with the steel.
+            var c2 = New("C sorter with overflow", 6);
+            Shelf(map, Up(c2, 0)); Put(map, Up(c2, 0), steel, 30); Put(map, Up(c2, 0), wood, 75); Put(map, Up(c2, 0), wood, 40);
+            InputAll(c2.Belts[0], PortSide.Left);
+            Shelf(map, Up(c2, 3)); Put(map, Up(c2, 3), ThingDefOf.Silver, 1); Put(map, Up(c2, 3), ThingDefOf.Cloth, 1);
+            c2.Belts[3].SetMode(PortSide.Left, PortMode.Output); Filter(c2.Belts[3], PortSide.Left, true, wood);
+            Shelf(map, End(c2));
+
+            // D: splitter. Front of tile 3 takes only steel; its right side takes everything but steel and has little room.
+            var d = New("D splitter that waits", 6);
+            Shelf(map, Up(d, 0)); Put(map, Up(d, 0), steel, 30); Put(map, Up(d, 0), wood, 75); Put(map, Up(d, 0), wood, 40);
+            InputAll(d.Belts[0], PortSide.Left);
+            Filter(d.Belts[3], PortSide.Front, true, steel);
+            Shelf(map, Down(d, 3)); Put(map, Down(d, 3), ThingDefOf.Silver, 1); Put(map, Down(d, 3), ThingDefOf.Cloth, 1);
+            d.Belts[3].SetMode(PortSide.Right, PortMode.Output); Filter(d.Belts[3], PortSide.Right, false, steel);
+
+            // E: open end onto a cell that holds something else: the item waits.
+            var e = New("E open end, cell taken", 3);
+            Shelf(map, Up(e, 0)); Put(map, Up(e, 0), steel, 20);
+            InputAll(e.Belts[0], PortSide.Left);
+            Put(map, End(e), wood, 5);
+
+            // F: a hand-set output whose shelf goes away.
+            var f = New("F output loses its shelf", 5);
+            Shelf(map, Up(f, 0)); Put(map, Up(f, 0), steel, 40);
+            InputAll(f.Belts[0], PortSide.Left);
+            Shelf(map, Up(f, 2));
+            f.Belts[2].SetMode(PortSide.Left, PortMode.Output); Filter(f.Belts[2], PortSide.Left, true, steel);
+
+            // G: the belt of an input is destroyed while it works.
+            var g = New("G input belt destroyed", 4);
+            Shelf(map, Up(g, 1)); Put(map, Up(g, 1), steel, 20);
+            InputAll(g.Belts[1], PortSide.Left);
+
+            // H: a fuel user beside the belt: opens as an output by itself; refuelled once wood is allowed.
+            var h = New("H fuel user", 3);
+            Shelf(map, Up(h, 0)); Put(map, Up(h, 0), wood, 20);
+            InputAll(h.Belts[0], PortSide.Left);
+            var torch = Building(map, "TorchLamp", Up(h, 1), Rot4.North);
+            var fuel = torch.TryGetComp<CompRefuelable>();
+            fuel?.ConsumeFuel(fuel.Fuel);
+
+            // I: a fast line and an express line, shelf to shelf.
+            var i1 = New("I fast motor", 6, "CB_BeltMotor_Fast");
+            Shelf(map, Up(i1, 0)); Put(map, Up(i1, 0), steel, 75);
+            InputAll(i1.Belts[0], PortSide.Left);
+            Shelf(map, End(i1));
+
+            Log.Message($"[CB] port scenarios built at ({o.x},{o.z}), shelves are {ShelfDef}; rows: " +
+                        string.Join("; ", rows.Select(r => $"{r.Label} @({r.Start.x},{r.Start.z})")));
+        }
+
+        static Map CurMap() => Verse.Find.CurrentMap;
+
+        static string PortText(Building_Belt b)
+        {
+            string Side(PortSide s)
+            {
+                var p = b.Port(s);
+                return $"{p.Mode}{(p.Auto ? "(auto)" : "")}/{(p.Whitelist ? "wl" : "bl")}{p.Filter.AllowedDefCount}>{b.Sees(s) ?? "None"}";
+            }
+            var fp = b.Port(PortSide.Front);
+            return $"L={Side(PortSide.Left)} R={Side(PortSide.Right)} F={(b.FrontPortActive ? "port" : "open")}/{(fp.Whitelist ? "wl" : "bl")}{fp.Filter.AllowedDefCount}>{b.Sees(PortSide.Front) ?? "None"}";
+        }
+
+        [DebugAction(Cat, "Test: port scenario report", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+        static void Report()
+        {
+            var map = CurMap();
+            if (rowsMap != map || rows.Count == 0) { Log.Warning("[CB] no port scenarios on this map"); return; }
+            var comp = MapComponent_Belts.For(map);
+            Log.Message($"[CB] port scenario report, tick {Verse.Find.TickManager.TicksGame}");
+            foreach (var r in rows)
+            {
+                var sb = new StringBuilder($"[CB] row {r.Label}: ");
+                var items = new List<string>();
+                foreach (var cell in r.Area)
+                {
+                    if (!cell.InBounds(map)) continue;
+                    bool storage = cell.GetSlotGroup(map)?.parent is Thing;
+                    foreach (var t in cell.GetThingList(map))
+                    {
+                        if (t.def.category == ThingCategory.Item)
+                            items.Add($"{t.def.defName} x{t.stackCount} {(storage ? "shelf" : "ground")}@({cell.x - r.Start.x},{cell.z - r.Start.z})");
+                        var fuel = t.TryGetComp<CompRefuelable>();
+                        if (fuel != null) items.Add($"{t.def.defName} fuel {fuel.Fuel:0.#}@({cell.x - r.Start.x},{cell.z - r.Start.z})");
+                    }
+                    foreach (var it in comp.Sim.ItemsAt(cell.ToCell()))
+                    {
+                        var t = comp.Store.Get(it.Handle);
+                        items.Add($"{t?.def.defName ?? "MISSING"} x{it.Count} belt@({cell.x - r.Start.x}) p={it.Progress:0.00}");
+                    }
+                }
+                sb.Append(items.Count == 0 ? "nothing" : string.Join(", ", items));
+                Log.Message(sb.ToString());
+                foreach (var b in r.Belts)
+                    if (b.Spawned && (b.OpenPortCount > 0 || !b.Port(PortSide.Front).AllowsEverything))
+                        Log.Message($"[CB]    tile {b.Position.x - r.Start.x}: {PortText(b)}");
+                var line = comp.Sim.LineIdAt(r.Start.ToCell());
+                var motor = (r.Start + IntVec3.West).GetFirstThing<Building_BeltMotor>(map);
+                Log.Message($"[CB]    line {comp.Sim.LineCells(line).Count} tiles, running={comp.Sim.IsLineRunning(line)}, motor: {motor?.GetInspectString().Replace("\n", " | ") ?? "none"}");
+            }
+        }
+
+        [DebugAction(Cat, "Test: scenario E clear end cell", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+        static void ClearE()
+        {
+            var r = RowOf("E");
+            if (r == null) return;
+            var end = r.Start + new IntVec3(r.Belts.Count, 0, 0);
+            foreach (var t in end.GetThingList(rowsMap).Where(t => t.def.category == ThingCategory.Item).ToList()) t.Destroy();
+            Log.Message($"[CB] scenario E: cleared {end}");
+        }
+
+        [DebugAction(Cat, "Test: scenario F destroy shelf", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+        static void DestroyF()
+        {
+            var r = RowOf("F");
+            if (r == null) return;
+            var cell = r.Start + new IntVec3(2, 0, 1);
+            var shelf = cell.GetFirstBuilding(rowsMap);
+            shelf?.Destroy();
+            Log.Message($"[CB] scenario F: destroyed {shelf?.def.defName ?? "nothing"} at {cell}; tile 2: {PortText(r.Belts[2])}");
+        }
+
+        [DebugAction(Cat, "Test: scenario G destroy input belt", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+        static void DestroyG()
+        {
+            var r = RowOf("G");
+            if (r == null || !r.Belts[1].Spawned) return;
+            var p = r.Belts[1].Port(PortSide.Left);
+            Log.Message($"[CB] scenario G: destroying tile 1 (input pending={p.InputPending}, items on it={MapComponent_Belts.For(rowsMap).Sim.ItemsAt(r.Belts[1].Position.ToCell()).Count})");
+            r.Belts[1].Destroy();
+        }
+
+        [DebugAction(Cat, "Test: scenario H allow wood", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+        static void AllowH()
+        {
+            var r = RowOf("H");
+            if (r == null) return;
+            Log.Message($"[CB] scenario H before: tile 1: {PortText(r.Belts[1])}");
+            Filter(r.Belts[1], PortSide.Left, true, ThingDefOf.WoodLog);
+            Log.Message($"[CB] scenario H after: tile 1: {PortText(r.Belts[1])}");
+        }
+
+        /// <summary>Steel and wood everywhere on the map (spawned stacks, belt items, pawn inventories and carried things).</summary>
+        [DebugAction(Cat, "Test: steel and wood totals", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+        static void Totals()
+        {
+            var map = CurMap();
+            var comp = MapComponent_Belts.For(map);
+            foreach (var def in new[] { ThingDefOf.Steel, ThingDefOf.WoodLog })
+            {
+                int belt = 0, spawned = 0, pawns = 0;
+                foreach (var (_, item) in comp.Sim.AllItems()) { var t = comp.Store.Get(item.Handle); if (t?.def == def) belt += t.stackCount; }
+                foreach (var t in map.listerThings.ThingsOfDef(def)) spawned += t.stackCount;
+                foreach (var p in map.mapPawns.AllPawnsSpawned)
+                {
+                    if (p.inventory != null) pawns += p.inventory.innerContainer.TotalStackCountOfDef(def);
+                    if (p.carryTracker?.CarriedThing?.def == def) pawns += p.carryTracker.CarriedThing.stackCount;
+                }
+                Log.Message($"[CB] total {def.defName}: belts={belt} spawned={spawned} pawns={pawns} sum={belt + spawned + pawns}");
+            }
+        }
+    }
+}

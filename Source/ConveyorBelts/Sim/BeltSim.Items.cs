@@ -169,6 +169,7 @@ namespace ConveyorBelts.Sim
             for (int i = 0; i < b.Items.Count; i++)
             {
                 var it = b.Items[i];
+                if (b.CenterReserved && it.Progress < Center - Eps && limit > Center - MinGap) limit = Center - MinGap;
                 float p = it.Progress + speed;
                 if (p > limit) p = limit;
                 if (b.Gate && !it.Cleared && it.Progress <= Center + Eps && p >= Center - Eps)

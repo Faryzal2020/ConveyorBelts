@@ -161,7 +161,7 @@ namespace ConveyorBelts
             else yield return cell;
         }
 
-        static bool IsContainer(Building b)
+        internal static bool IsContainer(Building b)
         {
             foreach (var _ in Holders(b)) return true;
             return false;

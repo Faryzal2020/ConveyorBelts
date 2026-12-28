@@ -221,7 +221,63 @@ namespace ConveyorBelts
             foreach (var it in items) DropHandle(cell, it.Handle);
         }
 
-        void OnBeltUnregistered(Building_Belt b) { }
+        void OnBeltUnregistered(Building_Belt b) => inputBelts.Remove(b);
+
+        readonly List<Building_Belt> inputBelts = new List<Building_Belt>();   // belts with a side set to Input
+        readonly List<(Cell Cell, long Handle)> waitScratch = new List<(Cell, long)>();
+        bool refreshAllBelts;
+
+        /// <summary>Keeps the list of belts whose inputs are ticked.</summary>
+        internal void SetHasInputs(Building_Belt b, bool any)
+        {
+            bool listed = inputBelts.Contains(b);
+            if (any && !listed) inputBelts.Add(b);
+            else if (!any && listed) inputBelts.Remove(b);
+        }
+
+        /// <summary>Every belt looks at its neighbours again on the next tick (after a load).</summary>
+        public void RefreshAllBeltsSoon() => refreshAllBelts = true;
+
+        /// <summary>
+        /// The ports' turn, right after Sim.Tick: items stopped at a centre gate, items waiting at an open head, then
+        /// the inputs. The sim's lists are copied first because the handlers take items off the belts.
+        /// </summary>
+        void PortPass()
+        {
+            if (Sim.GateWaiting.Count > 0)
+            {
+                waitScratch.Clear();
+                waitScratch.AddRange(Sim.GateWaiting);
+                foreach (var (cell, handle) in waitScratch) BeltAt(cell.ToIntVec3())?.HandleGate(handle);
+            }
+            if (Sim.EndWaiting.Count > 0)
+            {
+                waitScratch.Clear();
+                waitScratch.AddRange(Sim.EndWaiting);
+                foreach (var (cell, handle) in waitScratch) BeltAt(cell.ToIntVec3())?.HandleEnd(handle);
+            }
+            if (inputBelts.Count > 0)
+            {
+                int now = Find.TickManager.TicksGame;
+                for (int i = inputBelts.Count - 1; i >= 0; i--) inputBelts[i].TickInputs(now);
+            }
+        }
+
+        /// <summary>
+        /// Puts part back on the belt where item was (same progress), after the item was taken whole and its target
+        /// refused some of it. Never call from inside Sim.Tick.
+        /// </summary>
+        public bool RestoreToBelt(IntVec3 belt, BeltItem item, Thing part)
+        {
+            if (part == null || part.Destroyed || part.stackCount <= 0) return true;
+            long h = Store.Add(part);
+            if (h < 0) return false;
+            item.Handle = h;
+            item.Count = part.stackCount;
+            if (Sim.RestoreItem(belt.ToCell(), item)) return true;
+            Store.Take(h);
+            return false;
+        }
 
         void DropHandle(IntVec3 cell, long handle)
         {
@@ -237,14 +293,14 @@ namespace ConveyorBelts
         // Timing counters (read and reset by the "Perf: report" debug action). Cost: four timestamp reads per tick
         // (whole MapComponentTick + Sim.Tick), two per frame (BeltRenderer.Draw).
         // PerfMotorTicks: time spent in Building_BeltMotor.Tick (two more reads per motor per tick).
-        public long PerfSimTicks, PerfCompTicks, PerfDrawTicks, PerfSimMax, PerfMotorTicks;
+        public long PerfSimTicks, PerfCompTicks, PerfDrawTicks, PerfSimMax, PerfMotorTicks, PerfPortTicks;
         public int PerfTickSamples, PerfDrawSamples;
         public long PerfDrawnItems;   // items drawn, summed over PerfDrawSamples frames
         public double PerfFrameSeconds;
 
         public void ResetPerf()
         {
-            PerfSimTicks = PerfCompTicks = PerfDrawTicks = PerfSimMax = PerfMotorTicks = 0;
+            PerfSimTicks = PerfCompTicks = PerfDrawTicks = PerfSimMax = PerfMotorTicks = PerfPortTicks = 0;
             PerfTickSamples = PerfDrawSamples = 0;
             PerfDrawnItems = 0;
             PerfFrameSeconds = 0;
@@ -257,6 +313,11 @@ namespace ConveyorBelts
             if (deferredItems != null) RestoreDeferred();
             CB_DebugActions.ApplyHeldTemperature(map);   // test-only; no-op unless a debug action set it
             if (Store.Orphans.Count > 0) PurgeOrphans();
+            if (refreshAllBelts)
+            {
+                refreshAllBelts = false;
+                for (int i = 0; i < allBelts.Count; i++) allBelts[i].RefreshNeighbours();
+            }
             if (Sim.BeltCount > 0)
             {
                 long s0 = Stopwatch.GetTimestamp();
@@ -264,6 +325,8 @@ namespace ConveyorBelts
                 long d = Stopwatch.GetTimestamp() - s0;
                 PerfSimTicks += d;
                 if (d > PerfSimMax) PerfSimMax = d;
+                PortPass();
+                PerfPortTicks += Stopwatch.GetTimestamp() - s0 - d;
             }
             if (Find.TickManager.TicksGame % RotInterval == 0 && Store.Count > 0) TickRot();
             PerfCompTicks += Stopwatch.GetTimestamp() - t0;

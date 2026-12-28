@@ -44,6 +44,15 @@ namespace ConveyorBelts.Sim
             if (Belts.TryGetValue(c, out var b)) b.FrontFiltered = on;
         }
 
+        /// <summary>
+        /// While on, items behind the centre stay a full gap away from it, so the item an input is bringing still fits
+        /// when its arm arrives. Items at or past the centre are not affected.
+        /// </summary>
+        public void SetCenterReserved(Cell c, bool on)
+        {
+            if (Belts.TryGetValue(c, out var b)) b.CenterReserved = on;
+        }
+
         /// <summary>The centre is free: fewer than two items, none within the minimum gap of the centre.</summary>
         public bool CanInsertCenter(Cell c)
         {
