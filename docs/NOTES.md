@@ -1,83 +1,96 @@
 # Conveyor Belts: developer and testing notes
 
-A mod for RimWorld 1.7. Adds Conveyor Belts and other supporting facilities to make a fully functional automation system as minimum.
+A mod for RimWorld 1.7. Adds conveyor belts with built-in ports, driven by motors.
 
-Requires Harmony. Core only. Architect tab: **conveyors**.
+Requires Harmony. Core only. Architect tab: **conveyors**. Design: `docs/superpowers/specs/2026-12-28-belt-revamp-design.md` (v2; wins over `PLAN.md` and the v1.1 design where they differ).
 
 ## What it does
 
-- **Belts:** two clicks lay an L-shaped path (across first, then up/down). After the first click, **Q**, **E** or a middle-click flips it to up/down first. With no click pending, they rotate the single tile. Right-click cancels a pending start. Belts are surface-only: nothing else is built on a belt cell except a floor, a wall-mounted item, a different belt tier, or a **power conduit** (conduits may share belt and port cells, in either build order).
-- **Belt motor:** put it next to a line (beside, behind the first tile or past the last). It faces the belt and drives the whole line while powered. A second motor on the same line sits on "Standby" and takes over if the first loses power or is removed. No power, no motor: the line stops and items stay put.
-- **Input port:** takes the items its filter allows (haul priority in the tab) and puts them on adjacent belts.
-- **Output port:** puts what a belt delivers on the cell it faces. **Hold** keeps the stack until the cell is free; **Spill** drops it nearby.
-- **Pusher port:** moves items from the cell behind it to the cell in front, one move per second while powered. It holds nothing, and does nothing until its filter allows something.
-  - Pulls from: a belt pointing into it (end item), items lying on the cell (a shelf or other storage building with all its cells, e.g. both cells of a 2-cell shelf; a stockpile zone or plain floor only that cell), a building's or component's container (transport pods, caskets without the person, graves), or a fermenting barrel's finished beer.
-  - Pushes to: a belt, fuel users, a fermenting barrel (wort), construction frames, storage and shelves, graves.
-  - Never pulls a live pawn, never takes materials back out of a construction frame, never puts items on bare ground, skips items a pawn has reserved.
-  - **Pull from forbidden** is on by default. Moved items keep their forbidden state.
-  - Moves as much as the target takes, up to one stack. Barrel beer moves only as a whole batch.
-- **Filter tab** (Input and Pusher ports): a category tree on the left (tri-state boxes, expand arrows), a search box that lists matching items and categories with "Allow all", and on the right everything currently allowed with an X to remove. **All** / **None** for the whole filter.
-- **Upgrade / Downgrade:** select a line, then use the buttons; each shows the target belt. Items stay on their cells.
-- Right-click a belt tile holding items for "Pick up" / "Haul to stockpile". Belt items keep rotting, and count toward colony wealth.
+- **Belt** (one type): two clicks lay an L-shaped path (across first, then up/down). After the first click, **Q**, **E** or a middle-click flips it. With no click pending they rotate the single tile. Right-click cancels a pending start. Nothing else is built on a belt cell except a floor, a wall-mounted item or a power conduit.
+- **Tail and head:** a tile's tail is where items come in, its head where they leave. Each is "mid" when the neighbour in the row is a belt heading the same way, else "end". A turn starts a new row (and needs its own motor).
+- **Head:** hands the item to a belt in front (never head-on); pushes it into a machine in front (a **front port**); otherwise puts it on the cell in front, and waits while that cell is full or not walkable.
+- **Side ports** (left, right; set in the **Config** tab): Disabled / Input / Output. A side nobody touched opens by itself next to a building that takes items (Output) or only gives them (Input), with **nothing allowed** until a filter is set. Storage counts as "takes".
+  - Output: an item reaching the tile centre that the filter allows goes into the target if it has room; otherwise it carries on. Two side outputs take turns.
+  - Input: pulls one allowed stack (at most the line's stack limit) from the cell beside it onto the tile centre. The tile's incoming items wait while the arm is out.
+  - Works with: storage buildings (all their cells), fuel users, fermenting barrels (wort in, finished beer out as a whole batch), graves, containers (out only), construction frames (in only), stockpile-zone cells, loose items on the cell (in only, hand-set), another belt (out only).
+  - Never: live pawns, materials out of a frame, reserved items, plain ground as an output target.
+- **Filters:** front, left and right each have one, whitelist or blacklist. Front starts as "everything", sides as "nothing". The front filter gates every way out of the head. An item the front refuses waits at the centre for a side output that allows it.
+- **Config tab:** front on top, left and right as the belt sees them, **Rotate** turns the belt a quarter clockwise in place (items and settings stay). Each direction shows what it faces. Copy / Paste gizmos copy all three directions.
+- **Motors** (belt motor, fast, express): put one next to a line; it faces the belt and drives the whole line at its own speed and stack limit. The powered motor with the highest tier drives; others stand by. **Upgrade / Downgrade** on the motor places a replacement on the same cell. No powered motor: the line and its ports stop.
+- Right-click a belt tile holding items for "Pick up" / "Haul to stockpile". Belt items keep rotting and count toward colony wealth.
 
 ## Buildings
 
 | Building | Speed | Max stack | Power | Cost |
 |---|---|---|---|---|
-| Basic belt (yellow) | 1.5 tiles/s | 10 | 5 W per tile | 1 steel |
-| Fast belt (red) | 3 tiles/s | 25 | 10 W per tile | 1 steel |
-| Express belt (blue) | 6 tiles/s | 75 | 20 W per tile | 1 steel |
-| Belt motor | | | 20 W + line watts driving, 5 W standby | 10 steel, 1 component |
-| Input / Pusher / Output port | | | 50 W | 10 steel, 1 component |
+| Conveyor belt | the motor's | the motor's | | 1 steel |
+| Belt motor | 1.5 tiles/s | 10 | 20 W + 5 W per tile + 25 W per open port | 10 steel, 1 component |
+| Fast belt motor | 3 tiles/s | 25 | 20 W + 10 W per tile + 25 W per open port | 20 steel, 2 components |
+| Express belt motor | 6 tiles/s | 75 | 20 W + 20 W per tile + 25 W per open port | 30 steel, 4 components |
 
-Two items per tile. Tiers can be mixed in one line.
+Two items per tile. A port's arm takes one stack per cycle: 20 / 10 / 5 ticks by motor tier. Standby motor: 5 W.
+
+## Textures
+
+All belt and port art is 256×256, drawn for a belt heading **north**; the code rotates it. Every layer is drawn full-tile on the same spot.
+
+| Folder under `Textures/ConveyorBelts/` | Frames | Paints |
+|---|---|---|
+| `Belt/Tail_End/`, `Belt/Tail_Mid/` | `0.png`…`3.png` | the back half of the tile (bottom half of the image) |
+| `Belt/Head_End/`, `Belt/Head_Mid/` | `0.png`…`3.png` | the front half (top half of the image) |
+| `Port/` | `0.png`…`7.png` | the arm as the **front** port: at rest over the centre, out to the top edge, back |
+| `Belt/Icon.png` | | build icon, blueprint, ghost |
+
+One loop of a belt set moves the pattern by one segment; a tile is 6 segments. A folder may hold more or fewer frames (numbered from 0 without gaps); the code uses what it finds. The files in the repo are placeholders from `python3 -I tools/make_textures.py`; replace them file for file.
 
 ## Build and test
 
 ```bash
 cd Source/ConveyorBelts && dotnet build -c Release     # writes ../../Assemblies/ConveyorBelts.dll
-cd ../ConveyorBelts.Tests && dotnet test               # 51 unit tests (Sim/ only, no RimWorld references)
+cd ../ConveyorBelts.Tests && dotnet test               # 96 unit tests (Sim/ only, no RimWorld references)
 ```
 
-Needs the game's `Assembly-CSharp.dll` (see the csproj). No hot reload in 1.7: restart after rebuilding. Dev-mode debug actions (category "Conveyor Belts") seed items, dump state, build pusher scenarios and run the perf layouts; they were driven headless with `RimTestHarness`. Design: `PLAN.md` (v1) and `docs/superpowers/specs/2026-11-23-v1.1-design.md` (v1.1, wins where they differ).
+Needs the game's `Assembly-CSharp.dll` (see the csproj). No hot reload in 1.7: restart after rebuilding. Dev-mode debug actions (category "Conveyor Belts") build port scenarios, dump state, log what the renderer draws, and run the perf layouts; they were driven with `RimTestHarness`.
 
-## Verification
+## Verification (2026-12-28, RimWorld 1.7.5041, quicktest map, `log level=error` empty)
 
-Headless, quicktest map, 8 basic belts + motors, `log level=error` empty.
-
-| Check (v1.1 regression) | Result |
+| Check | Result |
 |---|---|
-| Input port -> belt -> output port | 40 wood put in the port, moved 10 per stack onto the belt, reached the output port; with the front cell blocked the stack waited in the port (Hold); in Spill mode all 40 left, a colonist carried them back to the input port (the known loop below) |
-| Motor standby takeover | second motor "Standby"; first powered off: items froze; second powered on: it showed "Driving 8 tiles, 60 W" and items moved on |
-| Tier upgrade keeps items | 8 belts to fast in god mode mid-flow: 8 fast, 0 basic, same items on the same cells |
-| Save/load mid-flow | `restored 9/9 belt items, deferred 0`, same cells, items keep moving, no errors |
-| Wealth | belt items and output buffers counted: item wealth 9682.9 before, 9898.5 with 108.0 on belts and in buffers, and 9898.5 again after load |
-| Pusher scenarios (empty filter, stacks over the room, barrel batch, reserved items, forbidden toggle, graves, frames) | details in the local SDD reports (not in the repo) |
-| Perf (v1, 2,000 tiles / 4,000 moving items) | Sim.Tick 0.24 ms avg (20 x 100) and 0.43 ms avg (286 x 7); draw 1.6-1.7 ms/frame; target 2 ms |
+| A: shelf → side input → belt → front port → shelf | all 75 steel arrived, 10 per stack |
+| B: untouched side beside a shelf | opened as Output (auto), nothing moved |
+| C: sorter (side output, whitelist wood, room for 75) | 75 wood into the side shelf; the other 40 wood and 30 steel passed on to the end shelf |
+| D: splitter (front = steel only, right side = all but steel) | 30 steel dropped at the end; 75 wood into the side shelf; the rest waits at that tile's centre and the line backs up |
+| E: open end, cell taken by another item | 20 steel wait at the head; they drop once the cell is cleared |
+| F: hand-set output loses its shelf | mode stays Output, faces "None", 40 steel carried on to the end |
+| G: belt destroyed while its input arm was out | 20 steel stayed on the shelf, no error |
+| H: torch lamp beside a belt | Output (auto), nothing allowed; after allowing wood: fuel 0 → 20, auto off |
+| I / motor upgrade | fast line moves 25-stacks; god-mode Upgrade to express: stack 10 → 75; without god mode a replacement blueprint is placed once |
+| Config operations | set mode, allow an item ("Filter: 1 items"), blacklist ("all but 1"), Rotate (items and settings kept), paste on another belt |
+| Totals | steel 1535 = 1535 and 1900 = 1900; wood equal apart from 20 burnt as fuel and 5 removed by a test action |
+| Save / load mid-flow | 38 dump lines (items and port settings) identical before and after, items keep moving |
+| Wealth | item wealth 9579.3 with 483.0 on belts, same after load |
+| Perf, 2,000 tiles / 4,000 items | tick 0.15-0.35 ms (ports 0.01 ms); draw 2.1 ms/frame with everything in view, 60 fps |
+| What is drawn ("Test: log draw plan") | end/mid halves per tile correct; left port faces W/N/E/S on belts heading N/E/S/W; belt frame advances on running lines |
+
+## Not checked on screen
+
+The harness could not take a screenshot on this machine, so nobody has looked at these yet:
+
+- The belt and port animations, and that the port art points the right way on all four belt directions.
+- The Config tab's layout and clicks (mode menu, filter buttons, whitelist / blacklist switch, Rotate).
+- A motor Upgrade built by pawns (the blueprint is accepted; the rebuild itself was not run).
+- From earlier versions: Q/E and middle-click flip, ghost preview, Select line, right-click belt menu.
 
 ## Known limits
 
-- Belt items and output-port buffers are not shown in the resource readout (they count toward wealth).
-- Items held in an Output Port buffer don't rot.
-- Barrel beer moves only as a whole batch: a basic belt (max stack 10) can't take a full barrel; use a fast or express belt, or a storage target.
-- The Pusher can pull from any building's or component's container, so test unusual modded buildings.
-- The Pusher pulls only from the cell behind it (a storage building there counts with all its cells); a belt entering from the side stops at its end (v1 side-fed layouts stop).
-- Fermenting barrels with modded capacity above Beer's stack limit (25) never empty by pusher.
-- A part that merges into an existing stack takes that stack's forbidden state (vanilla behaviour).
-- A downgrade keeps stacks larger than the new tier's limit on that cell.
-- Pawns may haul an Output Port's drops back into an Input Port whose filter allows them; set filters to avoid loops.
-- No splitters, belt filters or priorities beyond round-robin.
-- Belt items don't deteriorate outdoors; item comps other than rotting (egg hatching) pause on a belt.
-- Input ports only fill gaps in a busy line (belts tick before buildings).
-- An idle motor re-faces another adjacent belt when its belt is removed and doesn't turn back when the belt is rebuilt (use Rotate motor).
-- Pusher refuelling ignores the target's auto-refuel toggle.
-- Headless harness: the daily autosave stalls `tick` after about 60000 ticks (save/load resets).
-
-## Manual checks still needed in a real window
-
-- Q/E and middle-click: flip the L after the first click; rotate a single tile before it. The on-screen rotate buttons still rotate while a start is pending (they only change a same-cell tile's direction, not the L).
-- A conduit built over a built belt (and a belt over a conduit) joins the power net.
-- Filter tab: tree clicks, expand arrows, search, "Allow all", the X on the allowed list, All/None, scrolling.
-- Pusher tab: the "Pull from forbidden" checkbox.
-- Upgrade / Downgrade buttons and their target-belt icons.
-- From v1: two-click ghost preview and right-click cancel, rotate-motor button, Select line gizmo, right-click belt menu.
+- Old saves are not migrated: v1 belts, fast/express belts and the three port buildings disappear on load; items that were on them are dropped on their cells.
+- Nothing is a haul destination: items get onto a belt only through an input port.
+- A side input needs the tile's centre free to start (no other item on the tile except one at the very start or end), so on a packed line it waits.
+- An item no exit allows goes to the head and stays there, blocking the belt (a mis-set filter).
+- The arm animates but the item moves in one step (it is not drawn in the arm's grip).
+- Fast lines show the belt animation at most one frame per screen frame, so fast and express look alike.
+- Ports opening by themselves ignore construction frames, zones and loose items; set those by hand.
+- Belt items don't deteriorate outdoors; item comps other than rotting pause on a belt.
+- Barrel beer moves only as a whole batch: needs a line whose stack limit is at least the batch (fast or express).
+- An idle motor re-faces another adjacent belt when its belt is removed and doesn't turn back.
+- Headless harness: the daily autosave stalls `tick` after about 60000 ticks.

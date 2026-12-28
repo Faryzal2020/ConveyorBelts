@@ -1,6 +1,6 @@
 # ConveyorBelts v2: belt revamp (one belt, motor tiers, ports on the belt)
 
-Status: **approved 2026-12-28, not built yet** · Branch: `feat/belt-revamp` · Builds on `main` (`97db1bc`).
+Status: **implemented on feat/belt-revamp** (2026-12-28) · Branch: `feat/belt-revamp` · Builds on `main` (`97db1bc`).
 
 Legend: **[You]** = your requirement or answer. **[Call]** = my decision, open to correction.
 Where this document disagrees with `PLAN.md` or the v1.1 design, this document wins.
@@ -126,7 +126,8 @@ All ports work at the **tile centre** and need the line running (motor powered).
   belt when the cycle starts.
 - **Input (side):** when the machine holds an allowed item and the tile centre is free (no other item in the tile
   except one waiting at the very end or one just entering), the arm starts a cycle and the item lands on the centre
-  when the cycle ends (it is re-checked then; if it is gone, nothing happens). At most one line-stack per cycle. Items
+  when the cycle ends (it is re-checked then; if it is gone, nothing happens). While the arm is out, items coming
+  into the tile wait behind the centre, so the place stays free **[Call, added while building]**. At most one line-stack per cycle. Items
   that came in through an input skip the same tile's **side** outputs and carry on to the head **[Call]**.
 - **Items already at the head** (they came in through an input on this tile, or were past the centre when a machine
   was built in front): the front port takes them from the head too, under the same filter, room and arm rules, so a

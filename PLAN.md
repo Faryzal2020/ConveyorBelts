@@ -1,6 +1,6 @@
 # ConveyorBelts — Plan (MVP v1)
 
-Status: **v1 implemented; v1.1 implemented on `feat/v1.1`.** Where `docs/superpowers/specs/2026-11-23-v1.1-design.md` differs from this file it wins (§5.2 Shift, §5.7 tab sketch and §5.9 Pusher are superseded). v1 was on branch `feat/v1` (all 14 plan tasks plus the final-review fix wave; unit
+Status: **superseded in large part by v2** (`docs/superpowers/specs/2026-12-28-belt-revamp-design.md`: one belt, motor tiers, ports on the belt; the three port buildings and belt tiers below are gone). **v1 implemented; v1.1 implemented on `feat/v1.1`.** Where `docs/superpowers/specs/2026-11-23-v1.1-design.md` differs from this file it wins (§5.2 Shift, §5.7 tab sketch and §5.9 Pusher are superseded). v1 was on branch `feat/v1` (all 14 plan tasks plus the final-review fix wave; unit
 tests and headless/windowed harness checks in `.superpowers/sdd/2026-11-20-conveyorbelts-v1/`). Still
 pending: the manual UI checks listed in `docs/NOTES.md` (mouse placement, gizmo clicks, Port tab clicks).
 The design below is the approved rev 2 text; measured results are folded into §5.6.
