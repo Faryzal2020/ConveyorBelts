@@ -81,15 +81,22 @@ namespace ConveyorBelts
         {
             var sb = new StringBuilder(base.GetInspectString());
             var comp = MapComponent_Belts.For(Map);
-            if (comp == null) return sb.ToString();
+            if (comp != null) AppendBeltInspect(sb, comp);
+            return sb.ToString();
+        }
+
+        /// <summary>The row's length and state and the items on this tile (only those in the open: see BeltSim.IsVisible).</summary>
+        protected virtual void AppendBeltInspect(StringBuilder sb, MapComponent_Belts comp)
+        {
             var cell = Position.ToCell();
             int line = comp.Sim.LineIdAt(cell);
-            int tiles = comp.Sim.LineCells(line).Count;
+            int tiles = comp.Sim.LineTiles(line);
             string state = (comp.Sim.IsLineRunning(line) ? "CB_Running" : "CB_Stopped").Translate();
 
             var items = new StringBuilder();
             foreach (var it in comp.Sim.ItemsAt(cell))
             {
+                if (!comp.Sim.IsVisible(cell, it)) continue;
                 if (items.Length > 0) items.Append(", ");
                 var t = comp.Store.Get(it.Handle);
                 items.Append(t != null ? t.Label : "?");
@@ -99,7 +106,6 @@ namespace ConveyorBelts
 
             if (sb.Length > 0) sb.AppendLine();
             sb.Append("CB_BeltInspect".Translate(tiles, state, items.ToString()));
-            return sb.ToString();
         }
 
         public override void ExposeData()

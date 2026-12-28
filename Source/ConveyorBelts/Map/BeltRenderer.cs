@@ -31,6 +31,8 @@ namespace ConveyorBelts
             public int Inputs;
             /// <summary>The tail is a port: its still frame is drawn.</summary>
             public bool TailPort;
+            /// <summary>An underground port: only its open belt half is drawn, with the cover on the other half.</summary>
+            public TunnelEnd Tunnel;
             public int ArmFront, ArmLeft, ArmRight;
             public int ArmFrame(PortSide s) => s == PortSide.Left ? ArmLeft : s == PortSide.Right ? ArmRight : ArmFront;
         }
@@ -48,6 +50,7 @@ namespace ConveyorBelts
                 TailMid = sim.TryGetBelt(cell.Step(dir.Opposite()), out var rd) && rd == dir,
                 HeadMid = sim.TryGetBelt(cell.Step(dir), out var fd) && fd == dir,
                 Frame = sim.IsLineRunning(line) ? comp.BeltFrame(sim.LineTier(line)) : 0,
+                Tunnel = sim.TunnelEndAt(cell),
             };
             if (b.OpenPortCount == 0) return plan;
             plan.TailPort = b.TailPortActive;
@@ -84,13 +87,23 @@ namespace ConveyorBelts
                 var plan = PlanFor(comp, b, now);
                 var pos = c.ToVector3Shifted();
                 var q = Quats[(int)plan.Dir];
-                pos.y = BeltY;
-                GenDraw.DrawMeshNowOrLater(mesh, pos, q, (plan.TailMid ? BeltTextures.TailMid : BeltTextures.TailEnd)[plan.Frame], drawNow: false);
-                pos.y = BeltY + 0.002f;
-                GenDraw.DrawMeshNowOrLater(mesh, pos, q, (plan.HeadMid ? BeltTextures.HeadMid : BeltTextures.HeadEnd)[plan.Frame], drawNow: false);
+                // An underground port shows one belt half: the tail on an entrance, the head on an exit.
+                if (plan.Tunnel != TunnelEnd.Exit)
+                {
+                    pos.y = BeltY;
+                    GenDraw.DrawMeshNowOrLater(mesh, pos, q, (plan.TailMid ? BeltTextures.TailMid : BeltTextures.TailEnd)[plan.Frame], drawNow: false);
+                }
+                if (plan.Tunnel != TunnelEnd.Entrance)
+                {
+                    pos.y = BeltY + 0.002f;
+                    GenDraw.DrawMeshNowOrLater(mesh, pos, q, (plan.HeadMid ? BeltTextures.HeadMid : BeltTextures.HeadEnd)[plan.Frame], drawNow: false);
+                }
+                pos.y = PortY;
+                // The cover sits above the items, so one sliding in or out is hidden by it.
+                if (plan.Tunnel != TunnelEnd.None)
+                    GenDraw.DrawMeshNowOrLater(mesh, pos, q, (plan.Tunnel == TunnelEnd.Entrance ? BeltTextures.UndergroundEntrance : BeltTextures.UndergroundExit)[0], drawNow: false);
 
                 if (plan.Ports == 0 && !plan.TailPort) continue;
-                pos.y = PortY;
                 if (plan.TailPort) GenDraw.DrawMeshNowOrLater(mesh, pos, q, BeltTextures.PortTail[0], drawNow: false);
                 for (var side = PortSide.Front; side <= PortSide.Right; side++)
                     if ((plan.Ports & (1 << (int)side)) != 0)
@@ -105,6 +118,7 @@ namespace ConveyorBelts
             float y = AltitudeLayer.Item.AltitudeFor();
             foreach (var (cell, item) in sim.AllItems())
             {
+                if (!sim.IsVisible(cell, item)) continue;   // underground, or under a port's cover
                 var c = cell.ToIntVec3();
                 if (!view.Contains(c) || fog.IsFogged(c)) continue;
                 if (!sim.TryGetBelt(cell, out var dir)) continue;

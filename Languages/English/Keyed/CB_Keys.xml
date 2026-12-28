@@ -50,4 +50,6 @@
   <CB_PickUpFromBelt>Pick up {0}</CB_PickUpFromBelt>
   <CB_CannotHaul>Cannot haul {0}</CB_CannotHaul>
   <CB_CannotPickUp>Cannot pick up {0}</CB_CannotPickUp>
+  <CB_UndergroundInspect>Tunnel: {0} buried tiles · {1} stacks buried · {2}</CB_UndergroundInspect>
+  <CB_UndergroundNoPartner>No partner</CB_UndergroundNoPartner>
 </LanguageData>

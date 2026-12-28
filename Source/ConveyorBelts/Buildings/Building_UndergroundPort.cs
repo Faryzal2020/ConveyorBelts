@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text;
 using ConveyorBelts.Sim;
 using RimWorld;
 using Verse;
@@ -53,6 +54,47 @@ namespace ConveyorBelts
         internal override void HandleEnd(long handle)
         {
             if (End == TunnelEnd.Exit) base.HandleEnd(handle);
+        }
+
+        /// <summary>Stacks of this pair that nobody can see: in the tunnel or under either cover.</summary>
+        public int HiddenStacks
+        {
+            get
+            {
+                if (!Spawned) return 0;
+                var sim = MapComponent_Belts.For(Map).Sim;
+                var cell = Position.ToCell();
+                int n = CountHidden(sim, cell);
+                if (sim.TryGetTunnelPartner(cell, out var other)) n += CountHidden(sim, other);
+                return n;
+            }
+        }
+
+        static int CountHidden(BeltSim sim, Cell c)
+        {
+            int n = 0;
+            foreach (var it in sim.ItemsAt(c))
+                if (!sim.IsVisible(c, it)) n++;
+            return n;
+        }
+
+        protected override void AppendBeltInspect(StringBuilder sb, MapComponent_Belts comp)
+        {
+            base.AppendBeltInspect(sb, comp);
+            sb.AppendLine();
+            if (!Linked) { sb.Append("CB_UndergroundNoPartner".Translate()); return; }
+            string state = (comp.Sim.IsLineRunning(comp.Sim.LineIdAt(Position.ToCell())) ? "CB_Running" : "CB_Stopped").Translate();
+            sb.Append("CB_UndergroundInspect".Translate(Buried, HiddenStacks, state));
+        }
+
+        /// <summary>Selected: a line to the other end, whose cell is outlined (the only time the connection shows).</summary>
+        public override void DrawExtraSelectionOverlays()
+        {
+            base.DrawExtraSelectionOverlays();
+            var partner = UndergroundRules.PartnerOf(this, out _);
+            if (partner == null) return;
+            GenDraw.DrawLineBetween(this.TrueCenter(), partner.TrueCenter());
+            GenDraw.DrawFieldEdges(new List<IntVec3> { partner.Position });
         }
 
         public override void Destroy(DestroyMode mode = DestroyMode.Vanish)

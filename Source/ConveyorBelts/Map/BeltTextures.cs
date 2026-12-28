@@ -26,6 +26,11 @@ namespace ConveyorBelts
         /// <summary>The tail port: one still frame at the belt's back edge, no arm.</summary>
         public static readonly Material[] PortTail = LoadSet(Root + "Port/Tail");
 
+        /// <summary>Underground entrance: a still cover over the front half of the tile (the tail belt half stays open).</summary>
+        public static readonly Material[] UndergroundEntrance = LoadSet(Root + "Underground/Entrance");
+        /// <summary>Underground exit: a still cover over the back half (the head belt half stays open).</summary>
+        public static readonly Material[] UndergroundExit = LoadSet(Root + "Underground/Exit");
+
         /// <summary>How many frames one loop of the belt animation has (the smallest belt set decides).</summary>
         public static readonly int BeltFrames = Mathf.Min(Mathf.Min(TailEnd.Length, TailMid.Length), Mathf.Min(HeadEnd.Length, HeadMid.Length));
 

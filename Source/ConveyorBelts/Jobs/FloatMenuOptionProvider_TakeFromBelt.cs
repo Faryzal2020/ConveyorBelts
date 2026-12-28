@@ -29,7 +29,8 @@ namespace ConveyorBelts
 
             // snapshot: the sim may change while the menu is open
             var handles = new List<long>();
-            foreach (var it in items) handles.Add(it.Handle);
+            foreach (var it in items)
+                if (comp.Sim.IsVisible(cell.ToCell(), it)) handles.Add(it.Handle);   // nothing underground or under a cover
 
             foreach (long handle in handles)
             {

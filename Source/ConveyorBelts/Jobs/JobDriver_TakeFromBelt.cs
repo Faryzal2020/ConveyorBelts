@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using ConveyorBelts.Sim;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -31,7 +32,12 @@ namespace ConveyorBelts
         {
             var map = pawn.Map;
             var comp = MapComponent_Belts.For(map);
-            Thing thing = comp?.TakeFromBelt(Cell, Handle);
+            // An item that went underground (or under a port's cover) on the way here is out of reach.
+            bool reachable = false;
+            if (comp != null)
+                foreach (var it in comp.Sim.ItemsAt(Cell.ToCell()))
+                    if (it.Handle == Handle) { reachable = comp.Sim.IsVisible(Cell.ToCell(), it); break; }
+            Thing thing = reachable ? comp.TakeFromBelt(Cell, Handle) : null;
             if (thing == null)
             {
                 EndJobWith(JobCondition.Incompletable);

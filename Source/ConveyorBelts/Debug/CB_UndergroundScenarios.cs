@@ -210,6 +210,10 @@ namespace ConveyorBelts
                 Log.Message($"[CB] UG {e.Label} steel: belts={beltSteel} loose={looseSteel} total={beltSteel + looseSteel}");
                 foreach (var p in new[] { entrance, exit })
                     if (p != null) Log.Message($"[CB] UG {e.Label} {p.End}: {p.GetInspectString().Replace("\n", " | ")}");
+                var first = (comp.BeltAt(e.Start) as Building_Belt)?.GetInspectString().Replace("\n", " | ");
+                var pawn = map.mapPawns.FreeColonistsSpawned.FirstOrDefault();
+                int options = pawn == null ? -1 : FloatMenuOptionProvider_TakeFromBelt.BuildOptions(pawn, map, e.Entrance).Count();
+                Log.Message($"[CB] UG {e.Label} first tile: {first}; pick-up options at the entrance: {options}");
             }
         }
 
@@ -254,6 +258,77 @@ namespace ConveyorBelts
             if (PortAt(e.Entrance) == null) Port(exMap, TunnelEnd.Entrance, e.Entrance, Rot4.East);
             if (PortAt(e.Exit) == null) Port(exMap, TunnelEnd.Exit, e.Exit, Rot4.East);
             Log.Message($"[CB] UG rebuilt A's ports: linked={PortAt(e.Entrance)?.Linked}");
+        }
+
+        /// <summary>One pair with 2 buried tiles heading each way, on its own cleared patch.</summary>
+        [DebugAction(Cat, "UG: build four directions", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+        static void BuildFour()
+        {
+            var map = CurMap();
+            var o = ClearedArea(map, 14, 9);
+            if (!o.IsValid) return;
+            Port(map, TunnelEnd.Entrance, o + new IntVec3(2, 0, 2), Rot4.East); Port(map, TunnelEnd.Exit, o + new IntVec3(5, 0, 2), Rot4.East);
+            Port(map, TunnelEnd.Entrance, o + new IntVec3(5, 0, 4), Rot4.West); Port(map, TunnelEnd.Exit, o + new IntVec3(2, 0, 4), Rot4.West);
+            Port(map, TunnelEnd.Entrance, o + new IntVec3(8, 0, 2), Rot4.North); Port(map, TunnelEnd.Exit, o + new IntVec3(8, 0, 5), Rot4.North);
+            Port(map, TunnelEnd.Entrance, o + new IntVec3(10, 0, 5), Rot4.South); Port(map, TunnelEnd.Exit, o + new IntVec3(10, 0, 2), Rot4.South);
+            Log.Message($"[CB] UG built four directions at {o}");
+        }
+
+        /// <summary>What the renderer draws for every underground port on the map, and how many belt items it would skip.</summary>
+        [DebugAction(Cat, "UG: log draw plan", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+        static void DrawPlan()
+        {
+            var map = CurMap();
+            var comp = MapComponent_Belts.For(map);
+            comp.AdvanceBeltPhases();
+            int now = Verse.Find.TickManager.TicksGame;
+            Log.Message($"[CB] UG draw plan, tick {now}; cover sets: entrance {BeltTextures.UndergroundEntrance.Length}, exit {BeltTextures.UndergroundExit.Length} frames");
+            foreach (var b in comp.AllBelts.OfType<Building_UndergroundPort>().OrderBy(b => b.Position.x).ThenBy(b => b.Position.z))
+            {
+                var p = BeltRenderer.PlanFor(comp, b, now);
+                string tail = p.Tunnel == TunnelEnd.Exit ? "none" : p.TailMid ? "mid" : "end";
+                string head = p.Tunnel == TunnelEnd.Entrance ? "none" : p.HeadMid ? "mid" : "end";
+                Log.Message($"[CB] UG plan {b.Position} {p.Dir} quat={(int)p.Dir} tunnel={p.Tunnel} tail={tail} head={head} "
+                    + $"cover={(p.Tunnel == TunnelEnd.None ? "none" : p.Tunnel.ToString())} frontPort={(p.Ports & 1) != 0} linked={b.Linked}");
+            }
+            int visible = 0, hidden = 0;
+            foreach (var (cell, item) in comp.Sim.AllItems())
+                if (comp.Sim.IsVisible(cell, item)) visible++; else hidden++;
+            Log.Message($"[CB] UG items the renderer draws: {visible}, skips: {hidden}");
+        }
+
+        static Pawn takePawn;
+        static long takeHandle = -1;
+
+        /// <summary>
+        /// Puts a stack at the start of example A's entrance and orders the first colonist to pick it up. It goes under
+        /// the cover long before the colonist arrives; run "UG: take hidden item result" some 300 ticks later.
+        /// </summary>
+        [DebugAction(Cat, "UG: take hidden item", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+        static void TakeHidden()
+        {
+            var e = Ex("A");
+            var comp = MapComponent_Belts.For(exMap);
+            takePawn = exMap?.mapPawns.FreeColonistsSpawned.FirstOrDefault();
+            if (e == null || takePawn == null) { Log.Warning("[CB] UG need example A and a colonist"); return; }
+            if (!SeedAt(comp, e.Entrance, 0f, ThingDefOf.Steel, 10)) { Log.Warning("[CB] UG could not seed the entrance"); return; }
+            var items = comp.Sim.ItemsAt(e.Entrance.ToCell());
+            takeHandle = items[items.Count - 1].Handle;
+            if (takePawn.drafter != null) takePawn.drafter.Drafted = false;
+            var job = JobMaker.MakeJob(CB_JobDefOf.CB_PickUpFromBelt, e.Entrance);
+            job.count = (int)takeHandle;
+            bool taken = takePawn.jobs.TryTakeOrderedJob(job, Verse.AI.JobTag.Misc);
+            Log.Message($"[CB] UG take hidden: {takePawn.LabelShort} at {takePawn.Position} ordered to pick up handle {takeHandle} at {e.Entrance}: {(taken ? "job taken" : "REFUSED")}");
+        }
+
+        [DebugAction(Cat, "UG: take hidden item result", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+        static void TakeHiddenResult()
+        {
+            var comp = MapComponent_Belts.For(exMap);
+            if (takePawn == null || comp == null) { Log.Warning("[CB] UG no take test running"); return; }
+            int carried = takePawn.inventory.innerContainer.Where(t => t.def == ThingDefOf.Steel).Sum(t => t.stackCount);
+            bool onBelt = comp.Store.Get(takeHandle) != null;
+            Log.Message($"[CB] UG take hidden result: job={takePawn.CurJobDef?.defName ?? "none"} pawn at {takePawn.Position} steel carried={carried} stack still on a belt={onBelt}");
         }
 
         /// <summary>Destroys the thing of the first buried stack (as if it rotted away); the map component must purge it.</summary>
