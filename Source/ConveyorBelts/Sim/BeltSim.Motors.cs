@@ -11,6 +11,9 @@ namespace ConveyorBelts.Sim
         public const float MotorStandbyWatts = 5f;
         public const float PortWatts = 25f;
 
+        /// <summary>A buried tile costs the driving motor this many times its per-tile watts.</summary>
+        public float BuriedWattsFactor { get; set; } = 3f;
+
         sealed class Motor { public Cell Pos; public Dir Facing; public int Tier; public bool Powered; }
         readonly List<Motor> motors = new List<Motor>();                       // registration order
         readonly Dictionary<Cell, Motor> motorAt = new Dictionary<Cell, Motor>();
@@ -113,11 +116,18 @@ namespace ConveyorBelts.Sim
             int line = LineFacedBy(m);
             if (line < 0) return new MotorStatus(MotorState.Idle, 0, MotorStandbyWatts);
             var cells = LineCells(line);
+            int tiles = LineTiles(line);
             int d = DriverOf(line);
-            if (d < 0 || motors[d] != m) return new MotorStatus(MotorState.Standby, cells.Count, MotorStandbyWatts);
-            float w = MotorBaseWatts + cells.Count * Tiers.Get(m.Tier).WattsPerTile;
-            foreach (var c in cells) w += Belts[c].PortCount * PortWatts;
-            return new MotorStatus(MotorState.Driving, cells.Count, w);
+            if (d < 0 || motors[d] != m) return new MotorStatus(MotorState.Standby, tiles, MotorStandbyWatts);
+            float perTile = Tiers.Get(m.Tier).WattsPerTile;
+            float w = MotorBaseWatts;
+            foreach (var c in cells)
+            {
+                var b = Belts[c];
+                int buried = (int)LenOf(b) - 1;
+                w += (1 + buried * BuriedWattsFactor) * perTile + b.PortCount * PortWatts;
+            }
+            return new MotorStatus(MotorState.Driving, tiles, w);
         }
 
         public IEnumerable<Dir> AdjacentBeltDirs(Cell c)
