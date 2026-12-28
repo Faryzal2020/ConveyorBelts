@@ -4,7 +4,9 @@
 Belt and port art is 256x256, authored for a belt heading north (up) and rotated in code:
   Belt/Tail_End, Belt/Tail_Mid   back half of the tile (rows 128..255), 4 frames each
   Belt/Head_End, Belt/Head_Mid   front half of the tile (rows 0..127), 4 frames each
-  Port                           the arm, 8 frames: at rest over the centre, out to the top edge, and back
+  Port/Output, Port/Input        the arm, 8 frames each: at rest over the centre, out to the top edge, and back
+                                 (drawn as the front port; outputs and inputs differ by colour only)
+  Port/Tail                      one still frame: the tail port, a plate on the back (bottom) edge
 One loop of a belt set moves the slats by one segment; a tile is 6 segments.
 Replace any file with real art of the same name and size; nothing else needs to change.
 """
@@ -82,8 +84,10 @@ def icon_px(x, y):
 
 # ---------------------------------------------------------------- port (256)
 PORT_FRAMES = 8
-PLATE, PLATE_EDGE = rgb("#E58A2E"), rgb("#8a4f14")
-ARM, GRIP = rgb("#c9ccd1"), rgb("#E58A2E")
+ARM = rgb("#c9ccd1")
+# (plate, plate edge, gripper) per set: outputs orange, inputs and the tail blue
+OUTPUT_COLORS = (rgb("#E58A2E"), rgb("#8a4f14"), rgb("#E58A2E"))
+INPUT_COLORS = (rgb("#3B8BD9"), rgb("#1d4a7a"), rgb("#3B8BD9"))
 REST_Y, OUT_Y = 128, 30
 
 def tip_y(frame):
@@ -91,7 +95,8 @@ def tip_y(frame):
     step = (REST_Y - OUT_Y) / half
     return REST_Y - frame * step if frame <= half else OUT_Y + (frame - half) * step
 
-def port_px(x, y, frame):
+def port_px(x, y, frame, colors):
+    PLATE, PLATE_EDGE, GRIP = colors
     # base plate on the top edge
     if 92 <= x <= 163 and 0 <= y <= 18:
         return PLATE_EDGE if x in (92, 163) or y == 18 else PLATE
@@ -103,6 +108,13 @@ def port_px(x, y, frame):
     # arm from the plate to the gripper
     if 121 <= x <= 134 and 18 < y < t - 22:
         return ARM
+    return CLEAR
+
+def tail_px(x, y):
+    """The tail port: a plate on the back (bottom) edge, no arm."""
+    plate, edge, _ = INPUT_COLORS
+    if 92 <= x <= 163 and 237 <= y <= 255:
+        return edge if x in (92, 163) or y == 237 else plate
     return CLEAR
 
 # ---------------------------------------------------------------- motors and UI icons (64)
@@ -156,9 +168,11 @@ def main():
             png(os.path.join(ROOT, "Belt", name, "%d.png" % f), B, lambda x, y: belt_px(x, y, f, lo, hi, end_at))
             count += 1
     png(os.path.join(ROOT, "Belt", "Icon.png"), B, icon_px)
-    for f in range(PORT_FRAMES):
-        png(os.path.join(ROOT, "Port", "%d.png" % f), B, lambda x, y: port_px(x, y, f))
-    count += 1 + PORT_FRAMES
+    for name, colors in (("Output", OUTPUT_COLORS), ("Input", INPUT_COLORS)):
+        for f in range(PORT_FRAMES):
+            png(os.path.join(ROOT, "Port", name, "%d.png" % f), B, lambda x, y: port_px(x, y, f, colors))
+    png(os.path.join(ROOT, "Port", "Tail", "0.png"), B, tail_px)
+    count += 2 + 2 * PORT_FRAMES
     for name, band in (("Motor", rgb("#E8C33A")), ("Motor_Fast", rgb("#D9483B")), ("Motor_Express", rgb("#3B7DD9"))):
         for i, dn in enumerate(DIRS):
             png(os.path.join(ROOT, "%s_%s.png" % (name, dn)), N, lambda x, y: motor_px(x, y, i, band))

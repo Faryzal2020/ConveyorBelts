@@ -7,7 +7,8 @@ namespace ConveyorBelts
     /// <summary>
     /// The animation sets (design §6). A set is a folder of frames named 0, 1, 2…, each 256×256 and authored for a
     /// belt heading north; the code rotates them. Belt sets paint half a tile each (tail = back half, head = front
-    /// half); the port set is the arm, authored as the front port.
+    /// half). The port sets are the arm, authored as the front port: one for outputs, one for inputs. The tail port is a
+    /// single still frame.
     /// </summary>
     [StaticConstructorOnStartup]
     public static class BeltTextures
@@ -18,7 +19,12 @@ namespace ConveyorBelts
         public static readonly Material[] TailMid = LoadSet(Root + "Belt/Tail_Mid");
         public static readonly Material[] HeadEnd = LoadSet(Root + "Belt/Head_End");
         public static readonly Material[] HeadMid = LoadSet(Root + "Belt/Head_Mid");
-        public static readonly Material[] Port = LoadSet(Root + "Port");
+        /// <summary>Side outputs and the front port: the arm, authored as the front port.</summary>
+        public static readonly Material[] PortOutput = LoadSet(Root + "Port/Output");
+        /// <summary>Side inputs: same motion, its own art.</summary>
+        public static readonly Material[] PortInput = LoadSet(Root + "Port/Input");
+        /// <summary>The tail port: one still frame at the belt's back edge, no arm.</summary>
+        public static readonly Material[] PortTail = LoadSet(Root + "Port/Tail");
 
         /// <summary>How many frames one loop of the belt animation has (the smallest belt set decides).</summary>
         public static readonly int BeltFrames = Mathf.Min(Mathf.Min(TailEnd.Length, TailMid.Length), Mathf.Min(HeadEnd.Length, HeadMid.Length));

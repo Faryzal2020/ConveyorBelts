@@ -7,7 +7,7 @@ namespace ConveyorBelts
     /// <summary>
     /// Draws the belts (they are not in the map mesh), their ports and the items riding them, every frame, from
     /// MapComponentDraw. A tile is two quads on the same spot: a tail set and a head set, each "end" or "mid" by its
-    /// neighbour in the row. An open port is a third quad on top, turned to its side.
+    /// neighbour in the row. An open port is another quad on top, turned to its side; the tail port is a still one.
     /// </summary>
     public static class BeltRenderer
     {
@@ -25,8 +25,12 @@ namespace ConveyorBelts
             public Dir Dir;
             public bool TailMid, HeadMid;
             public int Frame;
-            /// <summary>Bit per PortSide that is drawn.</summary>
+            /// <summary>Bit per PortSide (front, left, right) that is drawn.</summary>
             public int Ports;
+            /// <summary>Bit per PortSide drawn from the input set (the others use the output set).</summary>
+            public int Inputs;
+            /// <summary>The tail is a port: its still frame is drawn.</summary>
+            public bool TailPort;
             public int ArmFront, ArmLeft, ArmRight;
             public int ArmFrame(PortSide s) => s == PortSide.Left ? ArmLeft : s == PortSide.Right ? ArmRight : ArmFront;
         }
@@ -46,13 +50,15 @@ namespace ConveyorBelts
                 Frame = sim.IsLineRunning(line) ? comp.BeltFrame(sim.LineTier(line)) : 0,
             };
             if (b.OpenPortCount == 0) return plan;
-            int frames = BeltTextures.Port.Length;
+            plan.TailPort = b.TailPortActive;
             for (var side = PortSide.Front; side <= PortSide.Right; side++)
             {
                 var p = b.Port(side);
                 if (side == PortSide.Front ? !b.FrontPortActive : p.Mode == PortMode.Disabled) continue;
                 plan.Ports |= 1 << (int)side;
-                int f = BeltAnim.ArmFrame(now - p.CycleStart, p.CycleTicks, frames);
+                bool input = side != PortSide.Front && p.Mode == PortMode.Input;
+                if (input) plan.Inputs |= 1 << (int)side;
+                int f = BeltAnim.ArmFrame(now - p.CycleStart, p.CycleTicks, (input ? BeltTextures.PortInput : BeltTextures.PortOutput).Length);
                 if (side == PortSide.Left) plan.ArmLeft = f; else if (side == PortSide.Right) plan.ArmRight = f; else plan.ArmFront = f;
             }
             return plan;
@@ -83,11 +89,15 @@ namespace ConveyorBelts
                 pos.y = BeltY + 0.002f;
                 GenDraw.DrawMeshNowOrLater(mesh, pos, q, (plan.HeadMid ? BeltTextures.HeadMid : BeltTextures.HeadEnd)[plan.Frame], drawNow: false);
 
-                if (plan.Ports == 0) continue;
+                if (plan.Ports == 0 && !plan.TailPort) continue;
                 pos.y = PortY;
+                if (plan.TailPort) GenDraw.DrawMeshNowOrLater(mesh, pos, q, BeltTextures.PortTail[0], drawNow: false);
                 for (var side = PortSide.Front; side <= PortSide.Right; side++)
                     if ((plan.Ports & (1 << (int)side)) != 0)
-                        GenDraw.DrawMeshNowOrLater(mesh, pos, Quats[(int)side.ToDir(plan.Dir)], BeltTextures.Port[plan.ArmFrame(side)], drawNow: false);
+                    {
+                        var set = (plan.Inputs & (1 << (int)side)) != 0 ? BeltTextures.PortInput : BeltTextures.PortOutput;
+                        GenDraw.DrawMeshNowOrLater(mesh, pos, Quats[(int)side.ToDir(plan.Dir)], set[plan.ArmFrame(side)], drawNow: false);
+                    }
             }
 
             if (comp.Store.Count == 0) return 0;
