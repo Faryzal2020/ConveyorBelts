@@ -55,9 +55,9 @@ namespace ConveyorBelts.Sim
         public bool RestoreItem(Cell belt, BeltItem item)
         {
             if (!Belts.TryGetValue(belt, out var b)) return false;
-            int i = 0;   // keep front (highest progress) first
-            while (i < b.Items.Count && b.Items[i].Progress >= item.Progress) i++;
-            b.Items.Insert(i, item);
+            // An item past the centre is past the gate; one at or before it is looked at (again) when it gets there.
+            if (!item.Cleared) item.Cleared = item.Progress > Center + Eps;
+            InsertSorted(b, item);
             return true;
         }
 
@@ -101,6 +101,7 @@ namespace ConveyorBelts.Sim
         {
             EnsureDrivers();
             endWaiting.Clear();
+            gateWaiting.Clear();
             if (RequireMotors)
             {
                 if (lineRun.Length < lines.Count) lineRun = new byte[lines.Count];
@@ -170,7 +171,12 @@ namespace ConveyorBelts.Sim
                 var it = b.Items[i];
                 float p = it.Progress + speed;
                 if (p > limit) p = limit;
-                if (p >= 1f - Eps && limit >= 1f - Eps) p = 1f;
+                if (b.Gate && !it.Cleared && it.Progress <= Center + Eps && p >= Center - Eps)
+                {
+                    p = Center;   // held at the gate until the host takes or releases it
+                    gateWaiting.Add((cell, it.Handle));
+                }
+                else if (p >= 1f - Eps && limit >= 1f - Eps) p = 1f;
                 if (p < it.Progress) p = it.Progress;
                 it.Progress = p;
                 b.Items[i] = it;
@@ -195,6 +201,7 @@ namespace ConveyorBelts.Sim
             if (sb.Items.Count == 0 || sb.Items[0].Progress < 1f - Eps) return false;
             var item = sb.Items[0];
             if (target.Dir == fromSide || !HasEntrySpace(target)) return false;
+            if (sb.FrontFiltered && !host.MayLeaveFront(src, item.Handle)) return false;
             int max = SpecOf(target).MaxStack;
             if (item.Count > max)
             {

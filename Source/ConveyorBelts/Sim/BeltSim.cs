@@ -10,6 +10,8 @@ namespace ConveyorBelts.Sim
         {
             public Dir Dir;
             public int PortCount;    // open ports on this tile (motor power)
+            public bool Gate;        // stop unreleased items at the centre
+            public bool FrontFiltered;   // ask the host before handing the front item on
             public readonly List<BeltItem> Items = new List<BeltItem>(2);
             public int LineId = -1;
             public Dir LastFrom;   // round-robin cursor for merging inputs (valid when HasLast)
