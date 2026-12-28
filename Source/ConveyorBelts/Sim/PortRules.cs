@@ -51,8 +51,23 @@ namespace ConveyorBelts.Sim
         public static int NextInputTry(int now, InputState state, int idleRetryTicks)
             => state == InputState.Blocked ? now + 1 : state == InputState.Idle ? now + idleRetryTicks : now;
 
-        /// <summary>The mode an untouched side takes next to a machine: takes → Output, only gives → Input.</summary>
-        public static PortMode AutoMode(bool takes, bool gives)
-            => takes ? PortMode.Output : gives ? PortMode.Input : PortMode.Disabled;
+        /// <summary>
+        /// The mode an untouched side takes beside a machine. The tiles of a row whose same side faces the same building
+        /// form a run of count tiles; index 0 is the most upstream. Outputs open on the first info.Outputs tiles, inputs
+        /// on the last info.Inputs; where both would, the output wins. The rest stay closed.
+        /// </summary>
+        public static PortMode AutoSideMode(RoleInfo info, int index, int count)
+        {
+            if (index < 0 || index >= count) return PortMode.Disabled;
+            if (index < info.Outputs) return PortMode.Output;
+            if (index >= count - info.Inputs) return PortMode.Input;
+            return PortMode.Disabled;
+        }
+
+        /// <summary>
+        /// An untouched port facing a pure producer or consumer allows everything (the machine limits what moves);
+        /// facing storage or a "both" it allows nothing until the player sets it.
+        /// </summary>
+        public static bool AutoAllowsAll(MachineRole role) => role == MachineRole.Producer || role == MachineRole.Consumer;
     }
 }

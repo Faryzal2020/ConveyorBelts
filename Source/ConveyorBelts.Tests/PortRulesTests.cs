@@ -44,12 +44,6 @@ namespace ConveyorBelts.Tests
             Assert.Equal(130, PortRules.NextInputTry(100, InputState.Idle, 30));      // nothing to pull: back off
             Assert.Equal(100, PortRules.NextInputTry(100, InputState.Ready, 30));
         }
-        [Fact] public void AutoMode_Table() {
-            Assert.Equal(PortMode.Output, PortRules.AutoMode(true, true));
-            Assert.Equal(PortMode.Output, PortRules.AutoMode(true, false));
-            Assert.Equal(PortMode.Input, PortRules.AutoMode(false, true));
-            Assert.Equal(PortMode.Disabled, PortRules.AutoMode(false, false));
-        }
         [Fact] public void Sides() {
             Assert.Equal(Dir.West, PortSide.Left.ToDir(Dir.North)); Assert.Equal(Dir.East, PortSide.Right.ToDir(Dir.North));
             Assert.Equal(Dir.North, PortSide.Left.ToDir(Dir.East)); Assert.Equal(Dir.East, PortSide.Front.ToDir(Dir.East));
