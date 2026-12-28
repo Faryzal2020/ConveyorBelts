@@ -1,0 +1,45 @@
+namespace ConveyorBelts.Sim
+{
+    public enum GateDecision { Release, Wait, TakeLeft, TakeRight, TakeFront }
+
+    /// <summary>
+    /// One way out of a tile, for one item. Open: the side is set to Output (ignored for the front).
+    /// Allows: its filter allows the item. HasRoom: its target takes at least part of it now. ArmFree: no cycle running.
+    /// </summary>
+    public readonly record struct ExitState(bool Open, bool Allows, bool HasRoom, bool ArmFree);
+
+    /// <summary>The decisions ports make that need no game state (design §4.2, §4.4).</summary>
+    public static class PortRules
+    {
+        /// <summary>
+        /// What happens to an item stopped at a tile's centre. frontPort: the head is a port (a machine in front);
+        /// otherwise the front is the next belt or the ground and only its filter matters here.
+        /// </summary>
+        public static GateDecision Decide(ExitState left, ExitState right, bool frontPort, ExitState front, bool preferRight)
+        {
+            bool l = left.Open && left.Allows && left.HasRoom;
+            bool r = right.Open && right.Allows && right.HasRoom;
+            // 1. A side output that wants it and has room: the preferred one, else the other; busy arms make it wait.
+            if (l || r)
+            {
+                bool first = preferRight ? r : l, second = preferRight ? l : r;
+                bool firstFree = preferRight ? right.ArmFree : left.ArmFree, secondFree = preferRight ? left.ArmFree : right.ArmFree;
+                var takeFirst = preferRight ? GateDecision.TakeRight : GateDecision.TakeLeft;
+                var takeSecond = preferRight ? GateDecision.TakeLeft : GateDecision.TakeRight;
+                if (first && firstFree) return takeFirst;
+                if (second && secondFree) return takeSecond;
+                return GateDecision.Wait;
+            }
+            // 2. A front port that allows it: push when the machine has room and the arm is free, else hold it here.
+            if (frontPort && front.Allows) return front.HasRoom && front.ArmFree ? GateDecision.TakeFront : GateDecision.Wait;
+            // 3. The front is open to it: carry on (a full side never blocks a line whose front is open).
+            if (front.Allows) return GateDecision.Release;
+            // 4. The front refuses it: wait for a side that allows it; with no exit at all it carries on and sticks at the head.
+            return (left.Open && left.Allows) || (right.Open && right.Allows) ? GateDecision.Wait : GateDecision.Release;
+        }
+
+        /// <summary>The mode an untouched side takes next to a machine: takes → Output, only gives → Input.</summary>
+        public static PortMode AutoMode(bool takes, bool gives)
+            => takes ? PortMode.Output : gives ? PortMode.Input : PortMode.Disabled;
+    }
+}
