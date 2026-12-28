@@ -47,7 +47,7 @@ One loop of a belt set moves the pattern by one segment; a tile is 6 segments. A
 
 ```bash
 cd Source/ConveyorBelts && dotnet build -c Release     # writes ../../Assemblies/ConveyorBelts.dll
-cd ../ConveyorBelts.Tests && dotnet test               # 96 unit tests (Sim/ only, no RimWorld references)
+cd ../ConveyorBelts.Tests && dotnet test               # 97 unit tests (Sim/ only, no RimWorld references)
 ```
 
 Needs the game's `Assembly-CSharp.dll` (see the csproj). No hot reload in 1.7: restart after rebuilding. Dev-mode debug actions (category "Conveyor Belts") build port scenarios, dump state, log what the renderer draws, and run the perf layouts; they were driven with `RimTestHarness`.
@@ -65,6 +65,8 @@ Needs the game's `Assembly-CSharp.dll` (see the csproj). No hot reload in 1.7: r
 | G: belt destroyed while its input arm was out | 20 steel stayed on the shelf, no error |
 | H: torch lamp beside a belt | Output (auto), nothing allowed; after allowing wood: fuel 0 → 20, auto off |
 | I / motor upgrade | fast line moves 25-stacks; god-mode Upgrade to express: stack 10 → 75; without god mode a replacement blueprint is placed once |
+| Motor upgrade built by pawns | blueprint over the basic motor; colonists replaced it with the fast motor (line tier 0 → 1) |
+| Input rate (one input, basic motor) | 5 stacks in 205 ticks (one per ~40 ticks, the centre rule's limit); it was 4 before the review fix |
 | Config operations | set mode, allow an item ("Filter: 1 items"), blacklist ("all but 1"), Rotate (items and settings kept), paste on another belt |
 | Totals | steel 1535 = 1535 and 1900 = 1900; wood equal apart from 20 burnt as fuel and 5 removed by a test action |
 | Save / load mid-flow | 38 dump lines (items and port settings) identical before and after, items keep moving |
@@ -78,7 +80,6 @@ The harness could not take a screenshot on this machine, so nobody has looked at
 
 - The belt and port animations, and that the port art points the right way on all four belt directions.
 - The Config tab's layout and clicks (mode menu, filter buttons, whitelist / blacklist switch, Rotate).
-- A motor Upgrade built by pawns (the blueprint is accepted; the rebuild itself was not run).
 - From earlier versions: Q/E and middle-click flip, ghost preview, Select line, right-click belt menu.
 
 ## Known limits

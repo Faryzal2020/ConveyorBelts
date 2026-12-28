@@ -290,25 +290,28 @@ namespace ConveyorBelts
                 return;
             }
             if (now < p.NextTry) return;
-            if (!other.InputPending && Pull(side, p, commit: false))
+            var state = other.InputPending ? InputState.Blocked : Pull(side, p, commit: false);
+            if (state == InputState.Ready)
             {
                 p.StartCycle(now, CycleTicks());
                 p.InputPending = true;
                 Comp.Sim.SetCenterReserved(Position.ToCell(), true);
             }
-            else p.NextTry = now + IdleRetryTicks;
+            else p.NextTry = PortRules.NextInputTry(now, state, IdleRetryTicks);
         }
 
         /// <summary>
         /// The first thing the source holds that this port allows goes onto the tile centre: at most one stack, and at
-        /// most what the line carries per stack. With commit false nothing moves; the answer says whether something would.
+        /// most what the line carries per stack. With commit false nothing moves; the answer says whether something would
+        /// (Ready), the tile is only busy right now (Blocked), or there is nothing to pull (Idle).
         /// </summary>
-        bool Pull(PortSide side, BeltPort p, bool commit)
+        InputState Pull(PortSide side, BeltPort p, bool commit)
         {
             var comp = Comp;
             var sim = comp.Sim;
             var cell = Position.ToCell();
-            if (!sim.IsLineRunning(sim.LineIdAt(cell)) || !sim.CanInsertCenter(cell)) return false;
+            if (!sim.IsLineRunning(sim.LineIdAt(cell))) return InputState.Idle;
+            if (!sim.CanInsertCenter(cell)) return InputState.Blocked;   // cheap: asked again next tick
             var dir = DirOf(side);
             int max = sim.MaxStackAt(cell);
             // The candidate list is good for one take only.
@@ -323,15 +326,15 @@ namespace ConveyorBelts
                 }
                 else amount = Mathf.Min(c.Available, Mathf.Min(c.Thing.def.stackLimit, max));
                 if (amount <= 0) continue;
-                if (!commit) return true;
+                if (!commit) return InputState.Ready;
 
                 var part = c.Take(amount);
-                if (part == null) return false;
-                if (comp.TryPutOnBeltCenter(Position, dir.ToRot4(), part)) return true;
+                if (part == null) return InputState.Idle;
+                if (comp.TryPutOnBeltCenter(Position, dir.ToRot4(), part)) return InputState.Ready;
                 if (c.PutBack == null || !c.PutBack(part) || Leftover(part) > 0) PortGizmos.DropBuffer(part, Position, Map);
-                return false;
+                return InputState.Blocked;
             }
-            return false;
+            return InputState.Idle;
         }
 
         // ---- Config tab ----

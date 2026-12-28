@@ -8,6 +8,12 @@ namespace ConveyorBelts.Sim
     /// </summary>
     public readonly record struct ExitState(bool Open, bool Allows, bool HasRoom, bool ArmFree);
 
+    /// <summary>
+    /// What an input found when it looked: Ready = a stack can go onto the centre now; Blocked = the tile cannot take
+    /// one this tick (centre taken, the other side's arm is out); Idle = nothing to pull, or the line is stopped.
+    /// </summary>
+    public enum InputState { Ready, Blocked, Idle }
+
     /// <summary>The decisions ports make that need no game state (design §4.2, §4.4).</summary>
     public static class PortRules
     {
@@ -37,6 +43,13 @@ namespace ConveyorBelts.Sim
             // 4. The front refuses it: wait for a side that allows it; with no exit at all it carries on and sticks at the head.
             return (left.Open && left.Allows) || (right.Open && right.Allows) ? GateDecision.Wait : GateDecision.Release;
         }
+
+        /// <summary>
+        /// When an input that did not start a cycle looks again: the next tick while the tile is merely busy (so the arm
+        /// keeps up with the belt), after idleRetryTicks when there was nothing to pull (looking is not free).
+        /// </summary>
+        public static int NextInputTry(int now, InputState state, int idleRetryTicks)
+            => state == InputState.Blocked ? now + 1 : state == InputState.Idle ? now + idleRetryTicks : now;
 
         /// <summary>The mode an untouched side takes next to a machine: takes → Output, only gives → Input.</summary>
         public static PortMode AutoMode(bool takes, bool gives)

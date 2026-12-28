@@ -39,6 +39,11 @@ namespace ConveyorBelts.Tests
         public void Decide_FollowsSpec(ExitState l, ExitState r, bool frontPort, ExitState f, bool preferRight, GateDecision want)
             => Assert.Equal(want, PortRules.Decide(l, r, frontPort, f, preferRight));
 
+        [Fact] public void NextInputTry_BlockedRetriesNextTick_IdleBacksOff() {
+            Assert.Equal(101, PortRules.NextInputTry(100, InputState.Blocked, 30));   // the tile is busy: look again at once
+            Assert.Equal(130, PortRules.NextInputTry(100, InputState.Idle, 30));      // nothing to pull: back off
+            Assert.Equal(100, PortRules.NextInputTry(100, InputState.Ready, 30));
+        }
         [Fact] public void AutoMode_Table() {
             Assert.Equal(PortMode.Output, PortRules.AutoMode(true, true));
             Assert.Equal(PortMode.Output, PortRules.AutoMode(true, false));

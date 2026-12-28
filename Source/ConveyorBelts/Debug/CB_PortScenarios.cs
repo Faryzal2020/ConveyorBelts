@@ -394,6 +394,48 @@ namespace ConveyorBelts
             Log.Message($"[CB] motor B plan: placed={ok} second click placed={again} on cell: [{string.Join(", ", plans)}] motor still {m.def.defName} spawned={m.Spawned}");
         }
 
+        /// <summary>After "plan upgrade of row B motor": frees the colonists and puts the materials beside the motor, so pawns do the swap.</summary>
+        [DebugAction(Cat, "Test: let pawns build row B motor", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+        static void PawnsBuildB()
+        {
+            var b = RowOf("B");
+            if (b == null) return;
+            var cell = b.Start + new IntVec3(-2, 0, 0);
+            Put(rowsMap, cell, ThingDefOf.Steel, 40);
+            Put(rowsMap, cell + IntVec3.South, ThingDefOf.ComponentIndustrial, 5);
+            foreach (var pawn in rowsMap.mapPawns.FreeColonistsSpawned)
+            {
+                if (pawn.drafter != null) pawn.drafter.Drafted = false;
+                if (pawn.workSettings != null && pawn.workSettings.EverWork && !pawn.WorkTypeIsDisabled(WorkTypeDefOf.Construction))
+                    pawn.workSettings.SetPriority(WorkTypeDefOf.Construction, 1);
+            }
+            Log.Message($"[CB] row B: materials at {cell}, {rowsMap.mapPawns.FreeColonistsSpawnedCount} colonists freed");
+        }
+
+        [DebugAction(Cat, "Test: row B motor status", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+        static void MotorStatusB()
+        {
+            var b = RowOf("B");
+            if (b == null) return;
+            var cell = b.Start + IntVec3.West;
+            var sim = MapComponent_Belts.For(rowsMap).Sim;
+            Log.Message($"[CB] row B motor cell: [{string.Join(", ", cell.GetThingList(rowsMap).Select(t => t.def.defName))}] line tier {sim.LineTier(sim.LineIdAt(b.Start.ToCell()))} running={sim.IsLineRunning(sim.LineIdAt(b.Start.ToCell()))}");
+        }
+
+        /// <summary>How much steel is left on row A's and row I's source shelves (input throughput check).</summary>
+        [DebugAction(Cat, "Test: source shelves left", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+        static void SourceLeft()
+        {
+            foreach (var (letter, tile) in new[] { ("A", 1), ("I", 0) })
+            {
+                var r = RowOf(letter);
+                if (r == null) continue;
+                var cell = r.Start + new IntVec3(tile, 0, 1);
+                int n = cell.GetThingList(rowsMap).Where(t => t.def == ThingDefOf.Steel).Sum(t => t.stackCount);
+                Log.Message($"[CB] tick {Verse.Find.TickManager.TicksGame}: row {letter} source shelf steel left {n}");
+            }
+        }
+
         /// <summary>Steel and wood everywhere on the map (spawned stacks, belt items, pawn inventories and carried things).</summary>
         [DebugAction(Cat, "Test: steel and wood totals", allowedGameStates = AllowedGameStates.PlayingOnMap)]
         static void Totals()
