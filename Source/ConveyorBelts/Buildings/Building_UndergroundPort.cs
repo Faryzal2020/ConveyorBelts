@@ -37,6 +37,14 @@ namespace ConveyorBelts
             }
         }
 
+        int lastBuried;   // the pair's length when it was last known (the link is undone before the refund is worked out)
+
+        /// <summary>Told the pair's length by whatever is about to remove this port.</summary>
+        internal void RememberBuried(int buried) { if (buried > 0) lastBuried = buried; }
+
+        /// <summary>Buried tiles this port's refund counts (the entrance carries the tunnel's share).</summary>
+        public int RefundBuried => Linked ? Buried : lastBuried > 0 ? lastBuried : UndergroundRules.BuriedFor(this);
+
         public override void SpawnSetup(Map map, bool respawningAfterLoad)
         {
             base.SpawnSetup(map, respawningAfterLoad);
@@ -111,6 +119,8 @@ namespace ConveyorBelts
                 var entrance = End == TunnelEnd.Entrance ? here : other.ToIntVec3();
                 var exit = End == TunnelEnd.Entrance ? other.ToIntVec3() : here;
                 int n = comp.Sim.BuriedTiles(cell);
+                RememberBuried(n);
+                partner?.RememberBuried(n);
                 var buried = new List<BeltItem>();
                 comp.Sim.UnlinkTunnel(cell, buried);
                 var one = new List<BeltItem>(1);

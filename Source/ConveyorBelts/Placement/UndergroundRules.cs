@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using ConveyorBelts.Sim;
 using RimWorld;
 using Verse;
@@ -141,6 +142,44 @@ namespace ConveyorBelts
                 foreach (var c in def.costList)
                     if (c.thingDef == ThingDefOf.Steel) return c.count;
             return 0;
+        }
+
+        /// <summary>
+        /// Buried tiles charged to this port thing: for an entrance in any form (blueprint, frame, building), the
+        /// distance to its partner in any form; 0 for an exit and for an entrance with no partner.
+        /// </summary>
+        public static int BuriedFor(Thing portThing)
+        {
+            if (portThing == null || !portThing.Spawned || EndOfThing(portThing) != TunnelEnd.Entrance) return 0;
+            return PartnerOf(portThing, out int buried) != null ? buried : 0;
+        }
+
+        static readonly Dictionary<(List<ThingDefCountClass>, ThingDef, int), List<ThingDefCountClass>> shareCache
+            = new Dictionary<(List<ThingDefCountClass>, ThingDef, int), List<ThingDefCountClass>>();
+
+        /// <summary>
+        /// cost plus the tunnel's share for that many buried tiles (steel, and the stone the port is made of), as a
+        /// new list: the game caches the list passed in, so it is never changed. One list is kept per input.
+        /// </summary>
+        public static List<ThingDefCountClass> WithTunnelShare(List<ThingDefCountClass> cost, ThingDef stuff, int buried)
+        {
+            if (cost == null || buried <= 0) return cost;
+            var key = (cost, stuff, buried);
+            if (shareCache.TryGetValue(key, out var cached)) return cached;
+            var p = Props;
+            var list = new List<ThingDefCountClass>(cost.Count + 2);
+            bool steelDone = false, stuffDone = stuff == null;
+            foreach (var c in cost)
+            {
+                int n = c.count;
+                if (c.thingDef == ThingDefOf.Steel) { n += buried * p.steelPerTile; steelDone = true; }
+                if (c.thingDef == stuff) { n += buried * p.stuffPerTile; stuffDone = true; }
+                list.Add(new ThingDefCountClass(c.thingDef, n));
+            }
+            if (!steelDone && p.steelPerTile > 0) list.Add(new ThingDefCountClass(ThingDefOf.Steel, buried * p.steelPerTile));
+            if (!stuffDone && p.stuffPerTile > 0) list.Add(new ThingDefCountClass(stuff, buried * p.stuffPerTile));
+            shareCache[key] = list;
+            return list;
         }
 
         public static Thing PartnerOf(Thing port, out int buried)
