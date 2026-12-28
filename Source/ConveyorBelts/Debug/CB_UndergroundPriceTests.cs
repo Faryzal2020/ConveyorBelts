@@ -62,6 +62,8 @@ namespace ConveyorBelts
             frame?.CompleteConstruction(Worker(map));
         }
 
+        static int Errors() => Log.Messages.Count(m => m.type == LogMessageType.Error);
+
         static int Loose(IntVec3 near, Map map, ThingDef def)
         {
             int n = 0;
@@ -85,7 +87,7 @@ namespace ConveyorBelts
         static void Run()
         {
             var map = Find.CurrentMap;
-            var o = CB_UndergroundScenarios.ClearedArea(map, 26, 50);
+            var o = CB_UndergroundScenarios.ClearedArea(map, 26, 62);
             if (!o.IsValid) return;
             bool god = DebugSettings.godMode;
             DebugSettings.godMode = false;
@@ -186,6 +188,58 @@ namespace ConveyorBelts
                     Check("deconstruct the exit of a built pair, 8 buried", Built(c, map) == null && Built(E(c, 9), map) == null
                         && s1 == 21 && (b1 == 18 || b1 == 19) && s2 == 5 && (b2 == 2 || b2 == 3),
                         $"beside the entrance {s1} steel / {b1} blocks, beside the exit {s2} / {b2}");
+                }
+                {
+                    // A finished entrance whose exit is still only planned: it paid for the tunnel, and it never stands alone.
+                    var c = Row();
+                    Pair(c, 4);
+                    Build(c, map);
+                    bool built = Built(c, map) != null;
+                    Built(c, map)?.Destroy(DestroyMode.Deconstruct);
+                    int s = Loose(c, map, ThingDefOf.Steel), b = Loose(c, map, stuff);
+                    Check("deconstruct a built entrance whose exit is a blueprint", built && Plan(E(c, 5), map) == null && s == 13 && (b == 10 || b == 11),
+                        $"exit plan {(Plan(E(c, 5), map) == null ? "gone" : "STILL THERE")}, beside the entrance {s} steel / {b} blocks (of 26 / 21)");
+                }
+                {
+                    var c = Row();
+                    Pair(c, 4);
+                    var frame = ToFrame(c, map);
+                    var steel = ThingMaker.MakeThing(ThingDefOf.Steel);
+                    steel.stackCount = 20;
+                    frame.resourceContainer.TryAdd(steel);
+                    Build(E(c, 5), map);
+                    bool built = Built(E(c, 5), map) != null;
+                    Built(E(c, 5), map)?.Destroy(DestroyMode.Deconstruct);
+                    int s1 = Loose(c, map, ThingDefOf.Steel), s2 = Loose(E(c, 5), map, ThingDefOf.Steel);
+                    Check("deconstruct a built exit whose entrance is a frame holding 20 steel", built && Plan(c, map) == null && s1 == 20 && s2 == 5,
+                        $"entrance frame {(Plan(c, map) == null ? "gone" : "STILL THERE")}, {s1} steel beside it, {s2} beside the exit");
+                }
+                {
+                    // Both halves selected and cancelled together: the game runs the command once per selected thing.
+                    var c = Row();
+                    Pair(c, 4);
+                    var a = Plan(c, map);
+                    var b = Plan(E(c, 5), map);
+                    int before = Errors();
+                    var cancel = Find.ReverseDesignatorDatabase.Get<Designator_Cancel>();
+                    cancel.DesignateThing(a);
+                    cancel.DesignateThing(b);
+                    int errors = Errors() - before;
+                    Check("cancel both blueprints together", a.Destroyed && b.Destroyed && errors == 0, $"{errors} error(s) logged");
+                }
+                {
+                    var c = Row();
+                    BuiltPair(c, 4);
+                    var a = Built(c, map);
+                    var b = Built(E(c, 5), map);
+                    int before = Errors();
+                    DebugSettings.godMode = true;
+                    var decon = Find.ReverseDesignatorDatabase.Get<Designator_Deconstruct>();
+                    decon.DesignateThing(a);
+                    decon.DesignateThing(b);
+                    DebugSettings.godMode = false;
+                    int errors = Errors() - before;
+                    Check("god-mode deconstruct both ports together", a.Destroyed && b.Destroyed && errors == 0, $"{errors} error(s) logged");
                 }
             }
             catch (Exception ex) { Check("no exception", false, ex.ToString()); }

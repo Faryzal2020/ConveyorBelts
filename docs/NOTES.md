@@ -68,7 +68,6 @@ The highest `priority` wins (built-ins are negative, so any rule with the defaul
 | Belt motor | 1.5 tiles/s | 10 | 20 W + 5 W per tile + 25 W per open port | 10 steel, 1 component |
 | Fast belt motor | 3 tiles/s | 25 | 20 W + 10 W per tile + 25 W per open port | 20 steel, 2 components |
 | Express belt motor | 6 tiles/s | 75 | 20 W + 20 W per tile + 25 W per open port | 30 steel, 4 components |
-
 | Underground entrance / exit | the motor's | the motor's | a buried tile costs the motor 3× its per-tile watts (15 / 30 / 60 W) | each port 10 steel + 5 stone blocks, 300 work; each buried tile +4 steel, +4 blocks, +150 work, charged to the entrance |
 
 Two items per tile. A port's arm takes one stack per cycle: 20 / 10 / 5 ticks by motor tier. Standby motor: 5 W.
@@ -148,8 +147,8 @@ Debug actions "UG: …" build the examples and run the test tables; all of it wa
 | Drawing plan, four directions | entrance: tail half + cover; exit: head half + cover; rotation follows the row |
 | Windowed run, 3 stacks buried + 1 on a surface tile in view | "1 items in view", 60 fps; no error with a port selected (selection line) or with the tool's ghost showing |
 | Pick-up menu on the entrance with stacks buried | no options; a colonist sent for a stack that went under took nothing |
-| "UG: placement tests" | 23/23: lengths 1, 8, 16; refusals (0, 17, same cell, port on a belt / wall / belt blueprint, along / inside / containing / overlapping another tunnel, opposite direction, map edge); crossing; tunnel right after another; belt path over a planned or built port; god mode |
-| "UG: price tests" | 14/14: blueprint, frame and refund prices for 1, 8, 16 buried (8: entrance 42 steel / 37 blocks / 1500 work, exit 10 / 5 / 300); port work 300 whatever the stone; finished pair 1800 and 3000; cancel each half in each stage; failed construction keeps the pair; deconstruct refunds |
+| "UG: placement tests" | 24/24: lengths 1, 8, 16; refusals (0, 17, same cell, port on a belt / wall / belt blueprint, along / inside / containing / overlapping another tunnel, opposite direction, map edge, exit off the map); crossing; tunnel right after another; belt path over a planned or built port; god mode |
+| "UG: price tests" | 18/18: blueprint, frame and refund prices for 1, 8, 16 buried (8: entrance 42 steel / 37 blocks / 1500 work, exit 10 / 5 / 300); port work 300 whatever the stone; finished pair 1800 and 3000; cancel each half in each stage; failed construction keeps the pair; deconstruct refunds; a finished half removed while the other is still planned takes the plan with it and refunds the tunnel's share; cancelling or god-deconstructing both halves together logs nothing |
 | Built by colonists, 3 buried | 22 steel + 17 blocks delivered to the entrance, 10 + 5 to the exit; linked; a stack went through; exit designated for deconstruction: both gone, half the materials back |
 
 ## Not checked on screen
@@ -170,6 +169,7 @@ The harness could not take a screenshot on this machine, so nobody has looked at
 - An underground entrance is fed only by the belt directly behind it (no storage or machine behind it, no side inputs); a belt pointing at a port from the side, or at an exit from behind, waits.
 - Underground ports have no filters. Buried items rot at the temperature of the entrance cell.
 - A port's cover is not tinted by the stone it is made of.
+- From the branch review, not fixed: the info card's "work to build" on a finished port can show 300 on the port built first (the game caches the stat; deconstruction time is right); with "rebuild destroyed" on, a killed port frame, or a killed pair with only one port in the home area, can leave one blueprint that is built into an inert port; a port tile beside a wide machine is counted in that machine's auto-port run and can take the slot of a tile that could open a port; the architect panel shows one port's price before the first click (the full price is beside the mouse after it); the 2,000-tile perf layout was not re-measured.
 - Old saves are not migrated: v1 belts, fast/express belts and the three port buildings disappear on load; items that were on them are dropped on their cells.
 - Nothing is a haul destination: items get onto a belt only through an input port.
 - A side input needs the tile's centre free to start (no other item on the tile except one at the very start or end), so on a packed line it waits.

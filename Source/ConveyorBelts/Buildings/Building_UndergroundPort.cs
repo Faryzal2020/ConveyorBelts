@@ -109,7 +109,10 @@ namespace ConveyorBelts
         {
             if (!Spawned || UndergroundRules.RemovingPair) { base.Destroy(mode); return; }
             var comp = MapComponent_Belts.For(Map);
-            var partner = Partner;
+            // The other half in whatever form it has: a finished port, or still a blueprint or frame.
+            var partner = UndergroundRules.PartnerOf(this, out int length);
+            RememberBuried(length);   // the refund is worked out after the link is gone
+            (partner as Building_UndergroundPort)?.RememberBuried(length);
             var here = Position;
             var cell = here.ToCell();
             if (comp != null && comp.Sim.TryGetTunnelPartner(cell, out var other))
@@ -119,8 +122,6 @@ namespace ConveyorBelts
                 var entrance = End == TunnelEnd.Entrance ? here : other.ToIntVec3();
                 var exit = End == TunnelEnd.Entrance ? other.ToIntVec3() : here;
                 int n = comp.Sim.BuriedTiles(cell);
-                RememberBuried(n);
-                partner?.RememberBuried(n);
                 var buried = new List<BeltItem>();
                 comp.Sim.UnlinkTunnel(cell, buried);
                 var one = new List<BeltItem>(1);
@@ -136,7 +137,9 @@ namespace ConveyorBelts
             try
             {
                 base.Destroy(mode);
-                if (partner != null && !partner.Destroyed) partner.Destroy(mode);
+                // A finished partner goes the same way; a planned one is cancelled (what it holds is given back whole).
+                if (partner != null && !partner.Destroyed)
+                    partner.Destroy(partner is Building_UndergroundPort ? mode : DestroyMode.Cancel);
             }
             finally { UndergroundRules.RemovingPair = false; }
         }

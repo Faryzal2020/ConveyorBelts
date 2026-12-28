@@ -91,7 +91,7 @@ namespace ConveyorBelts
         static void Run()
         {
             var map = Find.CurrentMap;
-            var o = CB_UndergroundScenarios.ClearedArea(map, 28, 74);
+            var o = CB_UndergroundScenarios.ClearedArea(map, 28, 77);
             if (!o.IsValid) return;
             bool god = DebugSettings.godMode;
             DebugSettings.godMode = false;
@@ -161,6 +161,17 @@ namespace ConveyorBelts
                     Refused("edge: first click on the map edge", edge, E(edge, 5), "CB_UG_PortBlocked", map);
                     var near = new IntVec3(map.Size.x - 3, 0, o.z + 5);
                     Refused("edge: exit beyond the map", near, new IntVec3(map.Size.x + 4, 0, o.z + 5), "CB_UG_PortBlocked", map);
+                    // The same with an entrance cell that is certainly free, so the refusal can only come from the exit.
+                    var free = Row();
+                    string report;
+                    try
+                    {
+                        bool freeOk = UndergroundRules.CanPlacePair(free, E(free, 6), Rot4.East, 5, map).Accepted;
+                        var r = UndergroundRules.CanPlacePair(free, new IntVec3(map.Size.x + 2, 0, free.z), Rot4.East, 5, map);
+                        report = $"free pair ok={freeOk}; off-map exit: {(r.Accepted ? "ACCEPTED" : r.Reason)}";
+                        Check("edge: off-map exit refused by the exit cell", freeOk && !r.Accepted && r.Reason == "CB_UG_PortBlocked".Translate(), report);
+                    }
+                    catch (Exception ex) { Check("edge: off-map exit refused by the exit cell", false, "EXCEPTION " + ex.Message); }
                 }
                 {
                     var c = Row();

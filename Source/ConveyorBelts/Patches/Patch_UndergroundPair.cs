@@ -17,6 +17,9 @@ namespace ConveyorBelts
         public static bool IsRemoval(DestroyMode mode)
             => mode == DestroyMode.Cancel || mode == DestroyMode.Deconstruct || mode == DestroyMode.KillFinalize;
 
+        /// <summary>An underground port (in any form) that its partner's removal has already destroyed.</summary>
+        public static bool AlreadyGone(Thing t) => t != null && t.Destroyed && UndergroundRules.EndOfThing(t) != TunnelEnd.None;
+
         /// <summary>Before the plan goes: its partner by position, and the tunnel length the pair had.</summary>
         public static void Before(Thing plan, DestroyMode mode, out (Thing Partner, int Buried) state)
         {
@@ -37,6 +40,20 @@ namespace ConveyorBelts
             try { partner.Destroy(DestroyMode.Cancel); }
             finally { UndergroundRules.RemovingPair = false; }
         }
+    }
+
+    // With both halves selected, the game runs Cancel (or god-mode Deconstruct) once per selected thing. The first
+    // call takes the partner with it, so the second would be told to destroy a destroyed thing, which logs an error.
+    [HarmonyPatch(typeof(Designator_Cancel), nameof(Designator_Cancel.DesignateThing))]
+    static class Patch_UndergroundCancelTwice
+    {
+        static bool Prefix(Thing t) => !UndergroundPlanRemoval.AlreadyGone(t);
+    }
+
+    [HarmonyPatch(typeof(Designator_Deconstruct), nameof(Designator_Deconstruct.DesignateThing))]
+    static class Patch_UndergroundDeconstructTwice
+    {
+        static bool Prefix(Thing t) => !UndergroundPlanRemoval.AlreadyGone(t);
     }
 
     [HarmonyPatch(typeof(Blueprint_Build), nameof(Blueprint_Build.DeSpawn))]
