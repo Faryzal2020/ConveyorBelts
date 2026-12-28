@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <!--
+    What a building is to a belt beside it: Producer (gives items), Consumer (takes them), Both, or Storage.
+    The role decides which ports a belt opens by itself, and how many (autoOutputs / autoInputs; -1 = the role's
+    default: Consumer 1 output, Producer 1 input, Both 1 + 1, Storage 1 output).
+
+    A rule names buildings by ThingDef name (defNames), by comp class (compClasses) or by class / interface
+    (thingClasses), all as full type names. The best match wins: a def name beats a comp, a comp beats a class;
+    within a kind the higher priority wins. Names that do not exist (the other mod is not loaded) are ignored.
+
+    Compatibility: add a ConveyorBelts.MachineRoleDef of your own in any mod. The built-in rules below use negative
+    priorities, so a rule with the default priority 0 overrides them.
+  -->
+  <ConveyorBelts.MachineRoleDef>
+    <defName>CB_Role_Storage</defName>
+    <thingClasses>
+      <li>RimWorld.ISlotGroupParent</li>
+    </thingClasses>
+    <role>Storage</role>
+    <priority>-10</priority>
+  </ConveyorBelts.MachineRoleDef>
+
+  <ConveyorBelts.MachineRoleDef>
+    <defName>CB_Role_Turret</defName>
+    <thingClasses>
+      <li>RimWorld.Building_Turret</li>
+    </thingClasses>
+    <role>Consumer</role>
+    <priority>-10</priority>
+  </ConveyorBelts.MachineRoleDef>
+
+  <ConveyorBelts.MachineRoleDef>
+    <defName>CB_Role_FuelUser</defName>
+    <compClasses>
+      <li>RimWorld.CompRefuelable</li>
+    </compClasses>
+    <role>Consumer</role>
+    <priority>-10</priority>
+  </ConveyorBelts.MachineRoleDef>
+
+  <ConveyorBelts.MachineRoleDef>
+    <defName>CB_Role_Grave</defName>
+    <thingClasses>
+      <li>RimWorld.Building_Grave</li>
+    </thingClasses>
+    <role>Consumer</role>
+    <priority>-5</priority>
+  </ConveyorBelts.MachineRoleDef>
+
+  <!-- Workbenches: recognised as "both", but no port opens until the mod can feed and empty a bench. -->
+  <ConveyorBelts.MachineRoleDef>
+    <defName>CB_Role_WorkTable</defName>
+    <thingClasses>
+      <li>RimWorld.Building_WorkTable</li>
+    </thingClasses>
+    <role>Both</role>
+    <autoOutputs>0</autoOutputs>
+    <autoInputs>0</autoInputs>
+    <priority>-10</priority>
+  </ConveyorBelts.MachineRoleDef>
+
+  <ConveyorBelts.MachineRoleDef>
+    <defName>CB_Role_FermentingBarrel</defName>
+    <thingClasses>
+      <li>RimWorld.Building_FermentingBarrel</li>
+    </thingClasses>
+    <role>Both</role>
+    <priority>-10</priority>
+  </ConveyorBelts.MachineRoleDef>
+
+  <ConveyorBelts.MachineRoleDef>
+    <defName>CB_Role_Container</defName>
+    <thingClasses>
+      <li>RimWorld.Building_Casket</li>
+    </thingClasses>
+    <compClasses>
+      <li>RimWorld.CompTransporter</li>
+    </compClasses>
+    <role>Producer</role>
+    <priority>-10</priority>
+  </ConveyorBelts.MachineRoleDef>
+
+  <ConveyorBelts.MachineRoleDef>
+    <defName>CB_Role_DeepDrill</defName>
+    <compClasses>
+      <li>RimWorld.CompDeepDrill</li>
+    </compClasses>
+    <role>Producer</role>
+    <priority>-10</priority>
+  </ConveyorBelts.MachineRoleDef>
+</Defs>

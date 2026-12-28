@@ -7,15 +7,15 @@ using Verse;
 namespace ConveyorBelts
 {
     /// <summary>
-    /// One belt tile. It has a tail (where items come in) and a head (where they leave), and three ports that are
-    /// settings of the tile: front, left and right (see Building_Belt.Ports.cs for what they do). The tile is drawn by
+    /// One belt tile. It has a tail (where items come in) and a head (where they leave), and four ports that are
+    /// settings of the tile: front, left, right and back (the tail) (see Building_Belt.Ports.cs for what they do). The tile is drawn by
     /// BeltRenderer, not by the map mesh.
     /// </summary>
     public partial class Building_Belt : Building, IPortTabOwner
     {
-        BeltPort front = new BeltPort(false), left = new BeltPort(true), right = new BeltPort(true);
+        BeltPort front = new BeltPort(false), left = new BeltPort(true), right = new BeltPort(true), back = new BeltPort(true);
 
-        public BeltPort Port(PortSide s) => s == PortSide.Left ? left : s == PortSide.Right ? right : front;
+        public BeltPort Port(PortSide s) => s == PortSide.Left ? left : s == PortSide.Right ? right : s == PortSide.Back ? back : front;
 
         /// <summary>The map direction the given side of this belt faces.</summary>
         public Dir DirOf(PortSide s) => s.ToDir(Rotation.ToDir());
@@ -36,6 +36,7 @@ namespace ConveyorBelts
         {
             var map = Map;
             var cell = Position;
+            var rot = Rotation;
             var comp = MapComponent_Belts.For(map);
             List<BeltItem> dropped = null;
             if (comp != null)
@@ -47,16 +48,18 @@ namespace ConveyorBelts
             base.DeSpawn(mode);
             if (dropped != null && dropped.Count > 0) comp.DropItems(cell, dropped);
             RefreshAround(comp, cell);   // the belts beside this one now face something else
+            RefreshRow(comp, cell, rot);
         }
 
         /// <summary>Turns the belt in place: its items stay on the tile and every port stays on its side.</summary>
         public void SetDirection(Rot4 rot)
         {
             if (Rotation == rot) return;
+            var old = Rotation;
             Rotation = rot;
             if (!Spawned) return;
             MapComponent_Belts.For(Map)?.Sim.SetBelt(Position.ToCell(), rot.ToDir());
-            OnTurned();
+            OnTurned(old);
         }
 
         public override IEnumerable<Gizmo> GetGizmos()
@@ -96,11 +99,13 @@ namespace ConveyorBelts
             Scribe_Deep.Look(ref front, "portFront");
             Scribe_Deep.Look(ref left, "portLeft");
             Scribe_Deep.Look(ref right, "portRight");
+            Scribe_Deep.Look(ref back, "portBack");
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 front ??= new BeltPort(false);
                 left ??= new BeltPort(true);
                 right ??= new BeltPort(true);
+                back ??= new BeltPort(true);   // v2 saves have none
             }
         }
     }

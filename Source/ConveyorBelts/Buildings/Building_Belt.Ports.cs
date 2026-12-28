@@ -17,6 +17,7 @@ namespace ConveyorBelts
         const int IdleRetryTicks = 30;
 
         bool frontMachine;   // cached: no belt in front, and a building there that takes items
+        bool tailMachine;    // cached: no belt behind, and a producer or storage there the mod can pull from
         bool preferRight;    // two side outputs wanting the same item take turns
 
         MapComponent_Belts Comp => MapComponent_Belts.For(Map);
@@ -24,9 +25,12 @@ namespace ConveyorBelts
         /// <summary>The head faces a machine: it is a port, and pushes into the machine.</summary>
         public bool FrontPortActive => frontMachine;
 
+        /// <summary>The tail has a producer or storage behind it: it is an input port (static, no arm).</summary>
+        public bool TailPortActive => tailMachine;
+
         /// <summary>Ports that are open on this tile (each costs the line's motor power).</summary>
         public int OpenPortCount
-            => (left.Mode != PortMode.Disabled ? 1 : 0) + (right.Mode != PortMode.Disabled ? 1 : 0) + (frontMachine ? 1 : 0);
+            => (left.Mode != PortMode.Disabled ? 1 : 0) + (right.Mode != PortMode.Disabled ? 1 : 0) + (frontMachine ? 1 : 0) + (tailMachine ? 1 : 0);
 
         void OnSpawned(bool respawningAfterLoad)
         {
@@ -34,9 +38,69 @@ namespace ConveyorBelts
             if (respawningAfterLoad) { Comp.RefreshAllBeltsSoon(); return; }
             RefreshNeighbours();
             RefreshAround(Comp, Position);
+            RefreshRow(Comp, Position, Rotation);
         }
 
-        void OnTurned() => RefreshNeighbours();
+        void OnTurned(Rot4 oldRot)
+        {
+            RefreshNeighbours();
+            var comp = Comp;
+            RefreshAround(comp, Position);
+            RefreshRow(comp, Position, oldRot);     // the row it left
+            RefreshRow(comp, Position, Rotation);   // the row it joined
+        }
+
+        /// <summary>A run never needs to be followed further than this: no building is this wide.</summary>
+        const int MaxRun = 16;
+
+        bool Faces(PortSide side, Thing machine)
+        {
+            var c = CellOf(side);
+            return c.InBounds(Map) && Map.thingGrid.ThingsListAt(c).Contains(machine);
+        }
+
+        /// <summary>
+        /// The run this tile belongs to: the consecutive tiles of its row (same direction) whose same side faces the
+        /// same building. index is this tile's place in it, counted from the upstream end.
+        /// </summary>
+        void RunAlong(PortSide side, Thing machine, out int index, out int count)
+        {
+            var comp = Comp;
+            var step = Rotation.FacingCell;
+            int before = 0, after = 0;
+            for (var c = Position - step; before < MaxRun; c -= step, before++)
+            {
+                var b = comp.BeltAt(c);
+                if (b == null || b.Rotation != Rotation || !b.Faces(side, machine)) break;
+            }
+            for (var c = Position + step; after < MaxRun; c += step, after++)
+            {
+                var b = comp.BeltAt(c);
+                if (b == null || b.Rotation != Rotation || !b.Faces(side, machine)) break;
+            }
+            index = before;
+            count = before + 1 + after;
+        }
+
+        /// <summary>
+        /// Tells the belts of the row through pos (heading rot) that the row changed, so runs along a building decide
+        /// their ports again. pos itself is not refreshed.
+        /// </summary>
+        internal static void RefreshRow(MapComponent_Belts comp, IntVec3 pos, Rot4 rot)
+        {
+            if (comp == null) return;
+            var step = rot.FacingCell;
+            for (int sign = -1; sign <= 1; sign += 2)
+            {
+                var c = pos + step * sign;
+                for (int i = 0; i < MaxRun; i++, c += step * sign)
+                {
+                    var b = comp.BeltAt(c);
+                    if (b == null || b.Rotation != rot) break;
+                    b.RefreshNeighbours();
+                }
+            }
+        }
 
         /// <summary>Tells the belts next to pos that what is beside them changed.</summary>
         internal static void RefreshAround(MapComponent_Belts comp, IntVec3 pos)
@@ -58,19 +122,33 @@ namespace ConveyorBelts
             {
                 var p = Port(side);
                 if (!p.Auto) continue;
-                var c = CellOf(side);
-                var mode = PortRules.AutoMode(PortMachines.Takes(c, map), PortMachines.Gives(c, map));
+                var info = MachineRoles.At(CellOf(side), map, out var machine);
+                var mode = PortMode.Disabled;
+                if (machine != null)
+                {
+                    RunAlong(side, machine, out int index, out int count);
+                    mode = PortRules.AutoSideMode(info, index, count);
+                }
                 if (mode != p.Mode) { p.Mode = mode; p.InputPending = false; }
+                // Untouched filter: everything for a pure producer or consumer, nothing for storage and "both".
+                p.Whitelist = !PortRules.AutoAllowsAll(info.Role);
             }
             var f = CellOf(PortSide.Front);
             frontMachine = f.InBounds(map) && Comp.BeltAt(f) == null && PortMachines.Takes(f, map);
+
+            // The tail: a port when what is behind gives items (a producer, storage, or a "both" that gives).
+            var bc = CellOf(PortSide.Back);
+            var behind = MachineRoles.At(bc, map, out var source);
+            tailMachine = source != null && Comp.BeltAt(bc) == null && PortMachines.Gives(source)
+                          && (behind.Role == MachineRole.Producer || behind.Role == MachineRole.Storage || behind.Role == MachineRole.Both);
+            if (back.Auto) back.Whitelist = !PortRules.AutoAllowsAll(tailMachine ? behind.Role : MachineRole.None);
             PushSimFlags();
         }
 
         /// <summary>The player sets a side's mode: from now on it no longer follows its neighbour.</summary>
         public void SetMode(PortSide side, PortMode mode)
         {
-            if (side == PortSide.Front) return;
+            if (side == PortSide.Front || side == PortSide.Back) return;   // the head is always an output, the tail an input
             var p = Port(side);
             p.Mode = mode;
             p.Auto = false;
@@ -95,7 +173,7 @@ namespace ConveyorBelts
             sim.SetFrontFiltered(c, !front.AllowsEverything);
             sim.SetPortCount(c, OpenPortCount);
             sim.SetCenterReserved(c, left.InputPending || right.InputPending);
-            comp.SetHasInputs(this, left.Mode == PortMode.Input || right.Mode == PortMode.Input);
+            comp.SetHasInputs(this, left.Mode == PortMode.Input || right.Mode == PortMode.Input || tailMachine);
         }
 
         int CycleTicks()
@@ -115,6 +193,7 @@ namespace ConveyorBelts
             var cell = CellOf(side);
             if (!cell.InBounds(map)) return null;
             var dir = DirOf(side);
+            if (side == PortSide.Back) return tailMachine ? PullSources.Describe(cell, map, dir.Opposite()) : null;
             if (side == PortSide.Front)
             {
                 if (Comp.Sim.TryGetBelt(cell.ToCell(), out var d)) return d != dir.Opposite() ? PullSources.BeltLabel : null;
@@ -276,6 +355,57 @@ namespace ConveyorBelts
         {
             if (left.Mode == PortMode.Input) TickInput(PortSide.Left, left, right, now);
             if (right.Mode == PortMode.Input) TickInput(PortSide.Right, right, left, now);
+            if (tailMachine && now >= back.NextTry)
+            {
+                var state = PullTail();
+                back.NextTry = state == InputState.Ready ? now + 1 : PortRules.NextInputTry(now, state, IdleRetryTicks);
+            }
+        }
+
+        /// <summary>
+        /// The tail port: the first thing behind the belt that the back filter allows goes onto the belt's start, as
+        /// soon as there is room there. No arm and no cycle: the belt's own spacing sets the pace.
+        /// </summary>
+        InputState PullTail()
+        {
+            var comp = Comp;
+            var sim = comp.Sim;
+            var cell = Position.ToCell();
+            if (!sim.IsLineRunning(sim.LineIdAt(cell))) return InputState.Idle;
+            var backDir = DirOf(PortSide.Back);
+            if (!sim.CanInsert(cell, backDir)) return InputState.Blocked;
+            var c = PickCandidate(back, CellOf(PortSide.Back), Rotation.ToDir(), sim.MaxStackAt(cell), out int amount);
+            if (c == null) return InputState.Idle;
+            var part = c.Take(amount);
+            if (part == null) return InputState.Idle;
+            if (comp.TryPutOnBelt(Position, backDir.ToRot4(), part)) return InputState.Ready;
+            if (c.PutBack == null || !c.PutBack(part) || Leftover(part) > 0) PortGizmos.DropBuffer(part, Position, Map);
+            return InputState.Blocked;
+        }
+
+        /// <summary>
+        /// The first thing on the source cell that the port allows, and how many of it to move: at most one stack and at
+        /// most what the line carries per stack; a whole batch only if it fits. toBelt: the direction from the source to
+        /// this belt. Null when there is nothing. The candidate is good for one take.
+        /// </summary>
+        PullCandidate PickCandidate(BeltPort p, IntVec3 source, Dir toBelt, int max, out int amount)
+        {
+            amount = 0;
+            foreach (var c in PullSources.At(source, Map, toBelt, includeForbidden: true))
+            {
+                if (c.Thing == null || c.Available <= 0 || !p.Allows(c.Thing)) continue;
+                int n;
+                if (c.WholeBatch)
+                {
+                    if (c.Available > max) continue;   // a batch comes out whole or not at all
+                    n = c.Available;
+                }
+                else n = Mathf.Min(c.Available, Mathf.Min(c.Thing.def.stackLimit, max));
+                if (n <= 0) continue;
+                amount = n;
+                return c;
+            }
+            return null;
         }
 
         void TickInput(PortSide side, BeltPort p, BeltPort other, int now)
@@ -313,28 +443,15 @@ namespace ConveyorBelts
             if (!sim.IsLineRunning(sim.LineIdAt(cell))) return InputState.Idle;
             if (!sim.CanInsertCenter(cell)) return InputState.Blocked;   // cheap: asked again next tick
             var dir = DirOf(side);
-            int max = sim.MaxStackAt(cell);
-            // The candidate list is good for one take only.
-            foreach (var c in PullSources.At(CellOf(side), Map, dir.Opposite(), includeForbidden: true))
-            {
-                if (c.Thing == null || c.Available <= 0 || !p.Allows(c.Thing)) continue;
-                int amount;
-                if (c.WholeBatch)
-                {
-                    if (c.Available > max) continue;   // a batch comes out whole or not at all
-                    amount = c.Available;
-                }
-                else amount = Mathf.Min(c.Available, Mathf.Min(c.Thing.def.stackLimit, max));
-                if (amount <= 0) continue;
-                if (!commit) return InputState.Ready;
+            var c = PickCandidate(p, CellOf(side), dir.Opposite(), sim.MaxStackAt(cell), out int amount);
+            if (c == null) return InputState.Idle;
+            if (!commit) return InputState.Ready;
 
-                var part = c.Take(amount);
-                if (part == null) return InputState.Idle;
-                if (comp.TryPutOnBeltCenter(Position, dir.ToRot4(), part)) return InputState.Ready;
-                if (c.PutBack == null || !c.PutBack(part) || Leftover(part) > 0) PortGizmos.DropBuffer(part, Position, Map);
-                return InputState.Blocked;
-            }
-            return InputState.Idle;
+            var part = c.Take(amount);
+            if (part == null) return InputState.Idle;
+            if (comp.TryPutOnBeltCenter(Position, dir.ToRot4(), part)) return InputState.Ready;
+            if (c.PutBack == null || !c.PutBack(part) || Leftover(part) > 0) PortGizmos.DropBuffer(part, Position, Map);
+            return InputState.Blocked;
         }
 
         // ---- Config tab ----
@@ -381,16 +498,17 @@ namespace ConveyorBelts
         /// <summary>Turns the belt a quarter clockwise in place (the Config tab's Rotate button).</summary>
         public void RotateClockwise() => SetDirection(Rotation.Rotated(RotationDirection.Clockwise));
 
-        /// <summary>All three directions' settings (copies), for copy / paste. A paste ends auto on both sides.</summary>
+        /// <summary>All four directions' settings (copies), for copy / paste. A paste ends auto on the sides and the tail.</summary>
         public BeltConfig Config
         {
-            get => new BeltConfig { Front = front.Copy(), Left = left.Copy(), Right = right.Copy() };
+            get => new BeltConfig { Front = front.Copy(), Left = left.Copy(), Right = right.Copy(), Back = back.Copy() };
             set
             {
                 if (value.Front == null || value.Left == null || value.Right == null) return;
                 front.CopyFrom(value.Front);
                 left.CopyFrom(value.Left);
                 right.CopyFrom(value.Right);
+                if (value.Back != null) back.CopyFrom(value.Back);
                 left.InputPending = right.InputPending = false;
                 if (Spawned) RefreshNeighbours();
             }
@@ -406,6 +524,6 @@ namespace ConveyorBelts
     /// <summary>A belt's port settings, copied and pasted together.</summary>
     public struct BeltConfig
     {
-        public BeltPort Front, Left, Right;
+        public BeltPort Front, Left, Right, Back;
     }
 }

@@ -17,6 +17,7 @@
   <CB_PortFront>Front</CB_PortFront>
   <CB_PortLeft>Left</CB_PortLeft>
   <CB_PortRight>Right</CB_PortRight>
+  <CB_PortBack>Back</CB_PortBack>
   <CB_ModeDisabled>Disabled</CB_ModeDisabled>
   <CB_ModeInput>Input</CB_ModeInput>
   <CB_ModeOutput>Output</CB_ModeOutput>
