@@ -70,6 +70,79 @@ namespace ConveyorBelts
             return null;
         }
 
+        /// <summary>
+        /// May a pair be placed here? Refusals in order: too short, too long, a port cell that is not free, running
+        /// along another tunnel. Anything may be above the buried cells.
+        /// </summary>
+        public static AcceptanceReport CanPlacePair(IntVec3 entrance, IntVec3 exit, Rot4 rot, int buried, Map map)
+        {
+            if (buried < 1) return new AcceptanceReport("CB_UG_TooShort".Translate());
+            if (buried > Props.maxBuried) return new AcceptanceReport("CB_UG_TooLong".Translate(Props.maxBuried));
+            if (!PortCellFree(EntranceDef, entrance, rot, map) || !PortCellFree(ExitDef, exit, rot, map))
+                return new AcceptanceReport("CB_UG_PortBlocked".Translate());
+            if (RunsAlong(entrance, exit, rot, buried, map)) return new AcceptanceReport("CB_UG_RunsAlong".Translate());
+            return AcceptanceReport.WasAccepted;
+        }
+
+        /// <summary>A port goes where a belt tile could go, and never onto a belt, a port or a plan for either.</summary>
+        static bool PortCellFree(ThingDef def, IntVec3 c, Rot4 rot, Map map)
+            => c.InBounds(map) && !BeltCellRules.HasBeltOrPlan(c, map) && !BeltCellRules.HasBlockerForBelt(c, map)
+               && GenConstruct.CanPlaceBlueprintAt(def, c, rot, map, godMode: false, ignoreEdgeArea: DebugSettings.godMode).Accepted;
+
+        /// <summary>
+        /// Tunnels may cross at right angles but never share a cell along the same axis (either direction): that is
+        /// what lets a partner be found by position.
+        /// </summary>
+        static bool RunsAlong(IntVec3 entrance, IntVec3 exit, Rot4 rot, int buried, Map map)
+        {
+            var step = rot.FacingCell;
+            // A port on this axis anywhere on the new tunnel's cells: another tunnel starts or ends inside it.
+            var c = entrance;
+            for (int i = 0; i <= buried + 1; i++, c += step)
+            {
+                var t = PortThingAt(c, map, out _);
+                if (t != null && t.Rotation.IsHorizontal == rot.IsHorizontal) return true;
+            }
+            // Or another tunnel on this axis reaches over one of the new ends.
+            return Covers(entrance, -step, rot, map) || Covers(exit, step, rot, map);
+        }
+
+        /// <summary>Walking outward from an end: does the first port on this axis belong to a tunnel that comes back over the end?</summary>
+        static bool Covers(IntVec3 end, IntVec3 outward, Rot4 rot, Map map)
+        {
+            var c = end;
+            for (int k = 1; k <= Props.maxBuried + 1; k++)
+            {
+                c += outward;
+                if (!c.InBounds(map)) return false;
+                var t = PortThingAt(c, map, out _);
+                if (t == null || t.Rotation.IsHorizontal != rot.IsHorizontal) continue;
+                var partner = PartnerOf(t, out _);
+                if (partner == null) return false;
+                var d = partner.Position - t.Position;
+                return d.x * outward.x + d.z * outward.z < 0;
+            }
+            return false;
+        }
+
+        /// <summary>The whole pair's price: both ports plus every buried tile.</summary>
+        public static (int Steel, int Stuff, float Work) PairPrice(int buried)
+        {
+            var p = Props;
+            int n = buried < 0 ? 0 : buried;
+            return (Steel(EntranceDef) + Steel(ExitDef) + n * p.steelPerTile,
+                    EntranceDef.costStuffCount + ExitDef.costStuffCount + n * p.stuffPerTile,
+                    2f * p.portWork + n * p.workPerTile);
+        }
+
+        static int Steel(ThingDef def)
+        {
+            if (def.costList != null)
+                foreach (var c in def.costList)
+                    if (c.thingDef == ThingDefOf.Steel) return c.count;
+            return 0;
+        }
+
         public static Thing PartnerOf(Thing port, out int buried)
         {
             buried = 0;

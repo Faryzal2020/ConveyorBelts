@@ -6,6 +6,7 @@
     <order>260</order>
     <specialDesignatorClasses>
       <li>ConveyorBelts.Designator_BeltPath</li>
+      <li>ConveyorBelts.Designator_Underground</li>
     </specialDesignatorClasses>
   </DesignationCategoryDef>
 </Defs>

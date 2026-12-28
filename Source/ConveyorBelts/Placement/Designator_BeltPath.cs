@@ -114,6 +114,8 @@ namespace ConveyorBelts
             // An underground port keeps its direction: a path along it skips the tile, any other is refused there.
             if (belt != null) return belt.Rotation == rot ? TileAction.Skip : belt.Configurable ? TileAction.Reorient : TileAction.Refused;
             if (AlreadyPlanned(c, rot)) return TileAction.Skip;
+            // A planned underground port is not replaced by a belt (that would cancel its whole pair).
+            if (BeltCellRules.HasUndergroundPlan(c, map)) return TileAction.Refused;
             // Any other building or plan (walls, conduits, furniture, motors, ports, rock) blocks a belt; wall
             // attachments and floors may share the cell (BeltCellRules).
             if (BeltCellRules.HasBlockerForBelt(c, map)) return TileAction.Refused;

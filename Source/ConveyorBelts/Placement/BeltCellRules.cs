@@ -34,6 +34,13 @@ namespace ConveyorBelts
             return false;
         }
 
+        /// <summary>A blueprint or frame of an underground port on this cell.</summary>
+        public static bool HasUndergroundPlan(IntVec3 c, Map map)
+        {
+            var t = UndergroundRules.PortThingAt(c, map, out _);
+            return t != null && (t.def.IsBlueprint || t.def.IsFrame);
+        }
+
         /// <summary>A building (or a plan for one) on this cell that a belt may not be placed on.</summary>
         public static bool HasBlockerForBelt(IntVec3 c, Map map)
         {

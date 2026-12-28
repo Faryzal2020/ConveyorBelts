@@ -52,4 +52,12 @@
   <CB_CannotPickUp>Cannot pick up {0}</CB_CannotPickUp>
   <CB_UndergroundInspect>Tunnel: {0} buried tiles · {1} stacks buried · {2}</CB_UndergroundInspect>
   <CB_UndergroundNoPartner>No partner</CB_UndergroundNoPartner>
+  <CB_UG_Tool>underground belt</CB_UG_Tool>
+  <CB_UG_ToolDesc>Sends a belt row below ground. Click the entrance, then the exit: it snaps into a straight line, up to {0} buried tiles. The row's motor drives the tunnel. Price, power and deconstruction time grow with the distance.</CB_UG_ToolDesc>
+  <CB_UG_ClickEntrance>Click the entrance, then the exit</CB_UG_ClickEntrance>
+  <CB_UG_Readout>{0} buried · {1} steel · {2} {3} · {4} work</CB_UG_Readout>
+  <CB_UG_TooShort>Needs at least one buried tile.</CB_UG_TooShort>
+  <CB_UG_TooLong>At most {0} buried tiles.</CB_UG_TooLong>
+  <CB_UG_PortBlocked>A port needs a free cell.</CB_UG_PortBlocked>
+  <CB_UG_RunsAlong>Runs along another tunnel.</CB_UG_RunsAlong>
 </LanguageData>

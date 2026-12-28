@@ -29,7 +29,7 @@ namespace ConveyorBelts
             UndergroundRules.ExitDef.canGenerateDefaultDesignator = true;
             int removed = 0;
             foreach (var cat in DefDatabase<DesignationCategoryDef>.AllDefs)
-                removed += cat.AllResolvedDesignators?.RemoveAll(d => d is Designator_Build b && !(d is Designator_BeltPath)
+                removed += cat.AllResolvedDesignators?.RemoveAll(d => d is Designator_Build b && !(d is Designator_BeltPath) && !(d is Designator_Underground)
                                                                     && b.PlacingDef is ThingDef td && BeltGizmos.IsBeltDef(td)) ?? 0;
             if (removed > 0) Log.Warning($"[ConveyorBelts] removed {removed} default belt designators");
         }
