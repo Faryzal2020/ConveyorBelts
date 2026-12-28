@@ -2,14 +2,15 @@
 
 A mod for RimWorld 1.7. Adds conveyor belts with built-in ports, driven by motors.
 
-Requires Harmony. Core only. Architect tab: **conveyors**. Design: `docs/superpowers/specs/2026-12-28-belt-revamp-design.md` (v2; wins over `PLAN.md` and the v1.1 design where they differ).
+Requires Harmony. Core only. Architect tab: **conveyors**. Design: `docs/superpowers/specs/2026-12-28-belt-revamp-design.md` (v2) and `2026-12-28-machine-roles-design.md` (v2.1, wins where they differ); both win over `PLAN.md` and the v1.1 design.
 
 ## What it does
 
 - **Belt** (one type): two clicks lay an L-shaped path (across first, then up/down). After the first click, **Q**, **E** or a middle-click flips it. With no click pending they rotate the single tile. Right-click cancels a pending start. Nothing else is built on a belt cell except a floor, a wall-mounted item or a power conduit.
 - **Tail and head:** a tile's tail is where items come in, its head where they leave. Each is "mid" when the neighbour in the row is a belt heading the same way, else "end". A turn starts a new row (and needs its own motor).
 - **Head:** hands the item to a belt in front (never head-on); pushes it into a machine in front (a **front port**); otherwise puts it on the cell in front, and waits while that cell is full or not walkable.
-- **Side ports** (left, right; set in the **Config** tab): Disabled / Input / Output. A side nobody touched opens by itself next to a building that takes items (Output) or only gives them (Input), with **nothing allowed** until a filter is set. Storage counts as "takes".
+- **Tail port:** when the tail is an end and a producer or storage is behind the belt, the tail is an input port (a still plate, no arm). Items enter at the belt's start whenever there is room. It has its own filter ("Back" in the Config tab).
+- **Side ports** (left, right; set in the **Config** tab): Disabled / Input / Output. A side nobody touched opens by itself beside a building, by the building's **role** (below): the tiles of a row that touch the same building form a run; outputs open on its first tiles, inputs on its last, the rest stay closed. A port facing a pure producer or consumer allows **everything**; facing storage or a "both" it allows **nothing** until a filter is set.
   - Output: an item reaching the tile centre that the filter allows goes into the target if it has room; otherwise it carries on. Two side outputs take turns.
   - Input: pulls one allowed stack (at most the line's stack limit) from the cell beside it onto the tile centre. The tile's incoming items wait while the arm is out.
   - Works with: storage buildings (all their cells), fuel users, fermenting barrels (wort in, finished beer out as a whole batch), graves, containers (out only), construction frames (in only), stockpile-zone cells, loose items on the cell (in only, hand-set), another belt (out only).
@@ -18,6 +19,37 @@ Requires Harmony. Core only. Architect tab: **conveyors**. Design: `docs/superpo
 - **Config tab:** front on top, left and right as the belt sees them, **Rotate** turns the belt a quarter clockwise in place (items and settings stay). Each direction shows what it faces. Copy / Paste gizmos copy all three directions.
 - **Motors** (belt motor, fast, express): put one next to a line; it faces the belt and drives the whole line at its own speed and stack limit. The powered motor with the highest tier drives; others stand by. **Upgrade / Downgrade** on the motor places a replacement on the same cell. No powered motor: the line and its ports stop.
 - Right-click a belt tile holding items for "Pick up" / "Haul to stockpile". Belt items keep rotting and count toward colony wealth.
+
+## Machine roles
+
+What a building is to a belt beside it. A port opens by itself only where the mod can actually move items.
+
+| Building | Role | Opens by default |
+|---|---|---|
+| storage (shelves, hoppers) | Storage | 1 output; as a tail source: nothing allowed until set |
+| turrets, anything with a fuel comp, graves | Consumer | 1 output, everything allowed |
+| workbenches | Both | none (recognised only; no bench feature yet) |
+| fermenting barrel | Both | 1 output + 1 input, nothing allowed until set |
+| caskets, transport pods | Producer | 1 input, everything allowed |
+| deep drill | Producer | none (its products are not reachable yet) |
+
+Mortars and other turrets that are not resupplied like fuel are classed as consumers but open nothing yet.
+
+The rules are defs (`Defs/MachineRoleDefs/CB_MachineRoles.xml`). A compatibility mod adds its own; nothing is patched:
+
+```xml
+<ConveyorBelts.MachineRoleDef>
+  <defName>MyMod_AutoDrill</defName>
+  <defNames><li>MyMod_AutoDrill</li></defNames>          <!-- ThingDef names; or: -->
+  <!-- <thingClasses><li>MyMod.Building_Drill</li></thingClasses>  class or interface, full name -->
+  <!-- <compClasses><li>MyMod.CompDrill</li></compClasses>         comp class, full name -->
+  <role>Producer</role>                                  <!-- Producer, Consumer, Both, Storage, None -->
+  <autoOutputs>0</autoOutputs>                           <!-- optional; -1 = the role's default -->
+  <autoInputs>1</autoInputs>
+</ConveyorBelts.MachineRoleDef>
+```
+
+A rule naming the def beats one naming a comp, which beats one naming a class; within a kind the higher `priority` wins (built-ins are negative, so the default 0 overrides them).
 
 ## Buildings
 
@@ -38,7 +70,9 @@ All belt and port art is 256×256, drawn for a belt heading **north**; the code 
 |---|---|---|
 | `Belt/Tail_End/`, `Belt/Tail_Mid/` | `0.png`…`3.png` | the back half of the tile (bottom half of the image) |
 | `Belt/Head_End/`, `Belt/Head_Mid/` | `0.png`…`3.png` | the front half (top half of the image) |
-| `Port/` | `0.png`…`7.png` | the arm as the **front** port: at rest over the centre, out to the top edge, back |
+| `Port/Output/` | `0.png`…`7.png` | side outputs and the front port: the arm, drawn as the **front** port (at rest over the centre, out to the top edge, back) |
+| `Port/Input/` | `0.png`…`7.png` | side inputs: the same motion, its own art |
+| `Port/Tail/` | `0.png` | the tail port: one still frame at the belt's back (bottom) edge, no arm |
 | `Belt/Icon.png` | | build icon, blueprint, ghost |
 
 One loop of a belt set moves the pattern by one segment; a tile is 6 segments. A folder may hold more or fewer frames (numbered from 0 without gaps); the code uses what it finds. The files in the repo are placeholders from `python3 -I tools/make_textures.py`; replace them file for file.
@@ -47,7 +81,7 @@ One loop of a belt set moves the pattern by one segment; a tile is 6 segments. A
 
 ```bash
 cd Source/ConveyorBelts && dotnet build -c Release     # writes ../../Assemblies/ConveyorBelts.dll
-cd ../ConveyorBelts.Tests && dotnet test               # 97 unit tests (Sim/ only, no RimWorld references)
+cd ../ConveyorBelts.Tests && dotnet test               # 116 unit tests (Sim/ only, no RimWorld references)
 ```
 
 Needs the game's `Assembly-CSharp.dll` (see the csproj). No hot reload in 1.7: restart after rebuilding. Dev-mode debug actions (category "Conveyor Belts") build port scenarios, dump state, log what the renderer draws, and run the perf layouts; they were driven with `RimTestHarness`.
@@ -68,6 +102,13 @@ Needs the game's `Assembly-CSharp.dll` (see the csproj). No hot reload in 1.7: r
 | Motor upgrade built by pawns | blueprint over the basic motor; colonists replaced it with the fast motor (line tier 0 → 1) |
 | Input rate (one input, basic motor) | 5 stacks in 205 ticks (one per ~40 ticks, the centre rule's limit); it was 4 before the review fix |
 | Config operations | set mode, allow an item ("Filter: 1 items"), blacklist ("all but 1"), Rotate (items and settings kept), paste on another belt |
+| Roles | 8 rules load, every type name resolves; shelf Storage, torch / generator / turrets / stove / grave Consumer, machining table Both (no ports), barrel Both, pod / casket / deep drill Producer |
+| N: belt passing a 2-cell shelf and a 2×2 generator | one port each: the first touching tile opens (shelf: nothing allowed; generator: everything), the second stays closed; generator fuel 22.5 → 62.1, steel passed on |
+| N: run changes | removing the first touching tile makes the next one open; a tile set by hand is kept and the others do not change |
+| H (v2.1): torch lamp | refuelled 0 → 20 without touching the filter |
+| K: shelf behind the tail | tail port opens, nothing moves; after allowing steel all 30 arrive; shelf destroyed: port closes, filter kept |
+| L: transport pod behind the tail | all 20 steel flow at once |
+| Save / load (v2.1) | 32 dump lines identical, tail ports included |
 | Totals | steel 1535 = 1535 and 1900 = 1900; wood equal apart from 20 burnt as fuel and 5 removed by a test action |
 | Save / load mid-flow | 38 dump lines (items and port settings) identical before and after, items keep moving |
 | Wealth | item wealth 9579.3 with 483.0 on belts, same after load |
@@ -79,6 +120,7 @@ Needs the game's `Assembly-CSharp.dll` (see the csproj). No hot reload in 1.7: r
 The harness could not take a screenshot on this machine, so nobody has looked at these yet:
 
 - The belt and port animations, and that the port art points the right way on all four belt directions.
+- The input, output and tail port sets (colours differ in the placeholders), where the tail plate sits, and the "Back" block in the Config tab.
 - The Config tab's layout and clicks (mode menu, filter buttons, whitelist / blacklist switch, Rotate).
 - From earlier versions: Q/E and middle-click flip, ghost preview, Select line, right-click belt menu.
 
@@ -91,6 +133,8 @@ The harness could not take a screenshot on this machine, so nobody has looked at
 - The arm animates but the item moves in one step (it is not drawn in the arm's grip).
 - Fast lines show the belt animation at most one frame per screen frame, so fast and express look alike.
 - Ports opening by themselves ignore construction frames, zones and loose items; set those by hand.
+- Workbenches, mortars and deep drills are classed but nothing opens for them: the mod cannot feed or empty them yet.
+- A run is followed for at most 16 tiles each way.
 - Belt items don't deteriorate outdoors; item comps other than rotting pause on a belt.
 - Barrel beer moves only as a whole batch: needs a line whose stack limit is at least the batch (fast or express).
 - An idle motor re-faces another adjacent belt when its belt is removed and doesn't turn back.

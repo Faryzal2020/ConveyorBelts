@@ -1,6 +1,6 @@
 # ConveyorBelts v2.1: machine roles, default ports per building, tail port, input/output sets
 
-Status: **approved 2026-12-28** · Branch: `feat/machine-roles` · Builds on the v2 design
+Status: **implemented on feat/machine-roles** (2026-12-28) · Branch: `feat/machine-roles` · Builds on the v2 design
 (`2026-12-28-belt-revamp-design.md`); where the two differ, this one wins.
 
 Legend: **[You]** = your requirement or answer. **[Call]** = my decision, open to correction.
@@ -43,7 +43,8 @@ player can still set every port by hand **[You]**.
 ```
 A compatibility mod adds a file; it never patches another mod's defs **[Call]**. The best match wins: a rule naming
 the def beats one naming a comp, which beats one naming a class; within a kind the higher `priority`, then the
-earlier-loaded rule **[Call]**.
+earlier-loaded rule **[Call]**. The built-in rules use negative priorities, so a mod's rule with the default 0
+overrides them.
 
 Built-in rules (shipped as the same kind of def, so they can be overridden) **[You: turrets, tables; the rest Call]**:
 
@@ -56,7 +57,7 @@ Built-in rules (shipped as the same kind of def, so they can be overridden) **[Y
 | workbenches | Both | none (recognise only) |
 | fermenting barrel | Both | 1 output + 1 input |
 | caskets, transport pods (containers) | Producer | 1 input |
-| deep drill | Producer | 1 input |
+| deep drill | Producer | 1 input (opens nothing yet: its products are not reachable) |
 
 **Role and ability [Call]:** a port opens by itself only for what the mod can actually move (v2's "takes" / "gives"
 checks). A consumer the mod cannot feed, or a producer whose products it cannot reach, opens nothing; a "both" with
