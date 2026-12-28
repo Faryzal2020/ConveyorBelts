@@ -30,7 +30,8 @@ What a building is to a belt beside it. A port opens by itself only where the mo
 | turrets, anything with a fuel comp, graves | Consumer | 1 output, everything allowed |
 | workbenches | Both | none (recognised only; no bench feature yet) |
 | fermenting barrel | Both | 1 output + 1 input, nothing allowed until set |
-| caskets, transport pods | Producer | 1 input, everything allowed |
+| caskets, transport pods (containers) | Producer | 1 input, nothing allowed until set (their contents stay put) |
+| a building with no rule that the mod can fill or empty | by what it can do | the matching port, nothing allowed until set |
 | deep drill | Producer | none (its products are not reachable yet) |
 
 Mortars and other turrets that are not resupplied like fuel are classed as consumers but open nothing yet.
@@ -46,10 +47,12 @@ The rules are defs (`Defs/MachineRoleDefs/CB_MachineRoles.xml`). A compatibility
   <role>Producer</role>                                  <!-- Producer, Consumer, Both, Storage, None -->
   <autoOutputs>0</autoOutputs>                           <!-- optional; -1 = the role's default -->
   <autoInputs>1</autoInputs>
+  <!-- <allowAll>false</allowAll>   optional: default ports let everything through (true) or nothing until set (false);
+                                     unset = true for Producer / Consumer, false for Storage / Both -->
 </ConveyorBelts.MachineRoleDef>
 ```
 
-A rule naming the def beats one naming a comp, which beats one naming a class; within a kind the higher `priority` wins (built-ins are negative, so the default 0 overrides them).
+The highest `priority` wins (built-ins are negative, so any rule with the default 0 overrides them); at equal priority a rule naming the def beats one naming a comp, which beats one naming a class. A fuelled workbench (stove) counts as a fuel user: it gets one output for its fuel.
 
 ## Buildings
 
@@ -81,7 +84,7 @@ One loop of a belt set moves the pattern by one segment; a tile is 6 segments. A
 
 ```bash
 cd Source/ConveyorBelts && dotnet build -c Release     # writes ../../Assemblies/ConveyorBelts.dll
-cd ../ConveyorBelts.Tests && dotnet test               # 116 unit tests (Sim/ only, no RimWorld references)
+cd ../ConveyorBelts.Tests && dotnet test               # 120 unit tests (Sim/ only, no RimWorld references)
 ```
 
 Needs the game's `Assembly-CSharp.dll` (see the csproj). No hot reload in 1.7: restart after rebuilding. Dev-mode debug actions (category "Conveyor Belts") build port scenarios, dump state, log what the renderer draws, and run the perf layouts; they were driven with `RimTestHarness`.
@@ -107,7 +110,7 @@ Needs the game's `Assembly-CSharp.dll` (see the csproj). No hot reload in 1.7: r
 | N: run changes | removing the first touching tile makes the next one open; a tile set by hand is kept and the others do not change |
 | H (v2.1): torch lamp | refuelled 0 → 20 without touching the filter |
 | K: shelf behind the tail | tail port opens, nothing moves; after allowing steel all 30 arrive; shelf destroyed: port closes, filter kept |
-| L: transport pod behind the tail | all 20 steel flow at once |
+| L: transport pod behind the tail | tail port opens, nothing moves (containers start closed); after allowing steel all 20 arrive |
 | Save / load (v2.1) | 32 dump lines identical, tail ports included |
 | Totals | steel 1535 = 1535 and 1900 = 1900; wood equal apart from 20 burnt as fuel and 5 removed by a test action |
 | Save / load mid-flow | 38 dump lines (items and port settings) identical before and after, items keep moving |

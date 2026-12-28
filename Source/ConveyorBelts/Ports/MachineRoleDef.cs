@@ -19,6 +19,13 @@ namespace ConveyorBelts
         public MachineRole role = MachineRole.None;
         /// <summary>Ports a belt opens by itself along this building; -1 = the role's default.</summary>
         public int autoOutputs = -1, autoInputs = -1;
+        /// <summary>
+        /// Does a port a belt opens for this building by itself let everything through? Unset: yes for a Producer or
+        /// Consumer, no for Storage and Both. Set it to false for buildings whose contents must stay put until the
+        /// player picks what moves (containers).
+        /// </summary>
+        public bool? allowAll;
+        /// <summary>The highest priority wins; at equal priority a def name beats a comp, a comp beats a class.</summary>
         public int priority;
     }
 }

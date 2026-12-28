@@ -24,7 +24,7 @@ namespace ConveyorBelts
                 rules = new List<MachineRule>();
                 foreach (var d in DefDatabase<MachineRoleDef>.AllDefsListForReading)
                     rules.Add(new MachineRule(d.defNames?.ToArray(), d.thingClasses?.ToArray(), d.compClasses?.ToArray(),
-                        d.role, d.autoOutputs, d.autoInputs, d.priority));
+                        d.role, d.autoOutputs, d.autoInputs, d.priority, d.allowAll));
                 return rules;
             }
         }

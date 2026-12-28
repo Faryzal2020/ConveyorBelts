@@ -65,9 +65,20 @@ namespace ConveyorBelts.Sim
         }
 
         /// <summary>
-        /// An untouched port facing a pure producer or consumer allows everything (the machine limits what moves);
-        /// facing storage or a "both" it allows nothing until the player sets it.
+        /// The default for a role (a rule can say otherwise, see RoleInfo.AllowAll): an untouched port facing a pure
+        /// producer or consumer allows everything; facing storage or a "both" it allows nothing until the player sets it.
         /// </summary>
         public static bool AutoAllowsAll(MachineRole role) => role == MachineRole.Producer || role == MachineRole.Consumer;
+
+        /// <summary>
+        /// Is the tail a port? Behind storage always; behind a producer or a "both" only when its rule opens an input by
+        /// default (a bench whose rule opens nothing gets no tail port either). gives: the mod can take items out of it.
+        /// </summary>
+        public static bool TailOpens(RoleInfo info, bool gives)
+        {
+            if (!gives) return false;
+            if (info.Role == MachineRole.Storage) return true;
+            return (info.Role == MachineRole.Producer || info.Role == MachineRole.Both) && info.Inputs > 0;
+        }
     }
 }

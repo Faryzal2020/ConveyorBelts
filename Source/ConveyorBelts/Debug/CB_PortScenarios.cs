@@ -196,7 +196,7 @@ namespace ConveyorBelts
             var kRow = New("K shelf behind the tail", 4, motorBeside: true);
             Shelf(map, kRow.Start + IntVec3.West); Put(map, kRow.Start + IntVec3.West, steel, 30);
 
-            // L: a producer (a container) behind the tail: flows at once.
+            // L: a container behind the tail: a producer whose rule lets nothing out until the filter is set.
             var lRow = New("L container behind the tail", 4, motorBeside: true);
             var pod = Building(map, "TransportPod", lRow.Start + IntVec3.West, Rot4.North);
             var podSteel = ThingMaker.MakeThing(steel); podSteel.stackCount = 20;
@@ -489,7 +489,7 @@ namespace ConveyorBelts
                 var def = DefDatabase<ThingDef>.GetNamedSilentFail(name);
                 if (def == null) { Log.Message($"[CB]   role {name}: no such def"); continue; }
                 var rule = MachineRoles.RuleFor(def, out bool has);
-                Log.Message($"[CB]   role {name}: {(has ? $"{rule.Role} out {rule.Outputs} in {rule.Inputs}" : "no rule")}");
+                Log.Message($"[CB]   role {name}: {(has ? $"{rule.Role} out {rule.Outputs} in {rule.Inputs} allowAll={rule.AllowAll}" : "no rule")}");
             }
         }
 
@@ -501,6 +501,15 @@ namespace ConveyorBelts
             Log.Message($"[CB] scenario K before: tile 0: {PortText(r.Belts[0])}");
             Filter(r.Belts[0], PortSide.Back, true, ThingDefOf.Steel);
             Log.Message($"[CB] scenario K after: tile 0: {PortText(r.Belts[0])}");
+        }
+
+        [DebugAction(Cat, "Test: scenario L allow steel", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+        static void AllowL()
+        {
+            var r = RowOf("L");
+            if (r == null) return;
+            Filter(r.Belts[0], PortSide.Back, true, ThingDefOf.Steel);
+            Log.Message($"[CB] scenario L after: tile 0: {PortText(r.Belts[0])}");
         }
 
         [DebugAction(Cat, "Test: scenario K destroy shelf", allowedGameStates = AllowedGameStates.PlayingOnMap)]

@@ -41,10 +41,10 @@ player can still set every port by hand **[You]**.
   <priority>0</priority>
 </ConveyorBelts.MachineRoleDef>
 ```
-A compatibility mod adds a file; it never patches another mod's defs **[Call]**. The best match wins: a rule naming
-the def beats one naming a comp, which beats one naming a class; within a kind the higher `priority`, then the
-earlier-loaded rule **[Call]**. The built-in rules use negative priorities, so a mod's rule with the default 0
-overrides them.
+A compatibility mod adds a file; it never patches another mod's defs **[Call]**. The highest `priority` wins; at equal
+priority a rule naming the def beats one naming a comp, which beats one naming a class, then the earlier-loaded rule
+**[Call; changed after review so that any mod rule at the default priority 0 overrides the built-ins, which are
+negative]**. A rule may also set `allowAll` (see §2).
 
 Built-in rules (shipped as the same kind of def, so they can be overridden) **[You: turrets, tables; the rest Call]**:
 
@@ -56,7 +56,7 @@ Built-in rules (shipped as the same kind of def, so they can be overridden) **[Y
 | graves | Consumer | 1 output |
 | workbenches | Both | none (recognise only) |
 | fermenting barrel | Both | 1 output + 1 input |
-| caskets, transport pods (containers) | Producer | 1 input |
+| caskets, transport pods (containers) | Producer | 1 input, nothing allowed until set |
 | deep drill | Producer | 1 input (opens nothing yet: its products are not reachable) |
 
 **Role and ability [Call]:** a port opens by itself only for what the mod can actually move (v2's "takes" / "gives"
@@ -72,11 +72,14 @@ same building. Within a run, counted from the upstream tile:
 - Other tiles of the run stay Disabled (auto) and can be opened by hand. Auto still ends for a side the moment the
   player changes it.
 - Default filter while auto: facing a pure Producer or Consumer the port allows **everything** (the machine limits what
-  moves); facing Storage or Both it allows **nothing**, as chosen in v2 **[Call]**.
+  moves); facing Storage or Both it allows **nothing**, as chosen in v2 **[Call]**. A rule can say otherwise
+  (`allowAll`). **Changed after review [Call]:** containers (pods, caskets) and any building without a rule allow
+  nothing until set, because their contents are things pawns put there on purpose.
 
 ## 3. Tail port
-- Exists when the tail is an end (no belt behind) and the building behind is a Producer, Storage, or a Both that
-  gives, and the mod can pull from it. Always an input.
+- Exists when the tail is an end (no belt behind), the mod can pull from the building behind, and that building is
+  Storage, or a Producer / Both whose rule opens an input by default (so a bench, whose rule opens nothing, gets no
+  tail port either). Always an input.
 - Items enter at the belt's start whenever there is room there; no arm, no cycle.
 - Filter default follows §2: everything behind a producer, nothing behind storage or "both", until the player edits it.
 - Config tab: a **Back** block under the belt picture (what it faces, filter button), shown while the tail port

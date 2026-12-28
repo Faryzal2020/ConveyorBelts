@@ -130,18 +130,17 @@ namespace ConveyorBelts
                     mode = PortRules.AutoSideMode(info, index, count);
                 }
                 if (mode != p.Mode) { p.Mode = mode; p.InputPending = false; }
-                // Untouched filter: everything for a pure producer or consumer, nothing for storage and "both".
-                p.Whitelist = !PortRules.AutoAllowsAll(info.Role);
+                // Untouched filter: everything where the building's rule says so (pure producers and consumers), else nothing.
+                p.Whitelist = !info.AllowAll;
             }
             var f = CellOf(PortSide.Front);
             frontMachine = f.InBounds(map) && Comp.BeltAt(f) == null && PortMachines.Takes(f, map);
 
-            // The tail: a port when what is behind gives items (a producer, storage, or a "both" that gives).
+            // The tail: a port when what is behind gives items and its rule opens an input (storage always does).
             var bc = CellOf(PortSide.Back);
             var behind = MachineRoles.At(bc, map, out var source);
-            tailMachine = source != null && Comp.BeltAt(bc) == null && PortMachines.Gives(source)
-                          && (behind.Role == MachineRole.Producer || behind.Role == MachineRole.Storage || behind.Role == MachineRole.Both);
-            if (back.Auto) back.Whitelist = !PortRules.AutoAllowsAll(tailMachine ? behind.Role : MachineRole.None);
+            tailMachine = source != null && Comp.BeltAt(bc) == null && PortRules.TailOpens(behind, PortMachines.Gives(source));
+            if (back.Auto) back.Whitelist = !(tailMachine && behind.AllowAll);
             PushSimFlags();
         }
 

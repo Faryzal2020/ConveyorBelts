@@ -14,8 +14,8 @@ namespace ConveyorBelts.Tests
             new(null, new[] { "Game.Building_Turret" }, null, MachineRole.None, Priority: 5),
         };
         [Fact] public void Pick_DefNameBeatsCompBeatsClass() {
-            Assert.Equal(new RoleInfo(MachineRole.Producer, 0, 2), MachineRules.Pick(Rules, "Mod_Drill", new[] { "Game.Building_WorkTable" }, new[] { "Game.CompRefuelable" }));
-            Assert.Equal(new RoleInfo(MachineRole.Consumer, 1, 0), MachineRules.Pick(Rules, "Stove", new[] { "Game.Building_WorkTable" }, new[] { "Game.CompRefuelable" }));
+            Assert.Equal(new RoleInfo(MachineRole.Producer, 0, 2, true), MachineRules.Pick(Rules, "Mod_Drill", new[] { "Game.Building_WorkTable" }, new[] { "Game.CompRefuelable" }));
+            Assert.Equal(new RoleInfo(MachineRole.Consumer, 1, 0, true), MachineRules.Pick(Rules, "Stove", new[] { "Game.Building_WorkTable" }, new[] { "Game.CompRefuelable" }));
             Assert.Equal(new RoleInfo(MachineRole.Both, 0, 0), MachineRules.Pick(Rules, "Bench", new[] { "Game.Building_WorkTable", "Game.Building" }, new string[0]));
         }
         [Fact] public void Pick_HigherPriorityWinsWithinAKind() =>
@@ -23,8 +23,8 @@ namespace ConveyorBelts.Tests
         [Fact] public void Pick_IgnoresUnknownNames_AndReturnsNoneWithoutAMatch() =>
             Assert.Equal(default, MachineRules.Pick(Rules, "Wall", new[] { "Game.Building" }, new[] { "Other.Comp" }));
         [Fact] public void Defaults_PerRole() {
-            Assert.Equal(new RoleInfo(MachineRole.Consumer, 1, 0), MachineRules.Defaults(MachineRole.Consumer));
-            Assert.Equal(new RoleInfo(MachineRole.Producer, 0, 1), MachineRules.Defaults(MachineRole.Producer));
+            Assert.Equal(new RoleInfo(MachineRole.Consumer, 1, 0, true), MachineRules.Defaults(MachineRole.Consumer));
+            Assert.Equal(new RoleInfo(MachineRole.Producer, 0, 1, true), MachineRules.Defaults(MachineRole.Producer));
             Assert.Equal(new RoleInfo(MachineRole.Both, 1, 1), MachineRules.Defaults(MachineRole.Both));
             Assert.Equal(new RoleInfo(MachineRole.Storage, 1, 0), MachineRules.Defaults(MachineRole.Storage));
         }
@@ -64,6 +64,37 @@ namespace ConveyorBelts.Tests
         [Fact] public void AutoAllowsAll_OnlyForPureRoles() {
             Assert.True(PortRules.AutoAllowsAll(MachineRole.Producer)); Assert.True(PortRules.AutoAllowsAll(MachineRole.Consumer));
             Assert.False(PortRules.AutoAllowsAll(MachineRole.Both)); Assert.False(PortRules.AutoAllowsAll(MachineRole.Storage));
+        }
+        [Fact] public void Pick_HigherPriorityBeatsABetterKind() {
+            var rules = new[] {
+                new MachineRule(null, null, new[] { "Game.CompRefuelable" }, MachineRole.Consumer, Priority: -10),   // a built-in
+                new MachineRule(null, new[] { "Mod.Harvester" }, null, MachineRole.Producer),                         // a compatibility rule
+            };
+            Assert.Equal(MachineRole.Producer, MachineRules.Pick(rules, "X", new[] { "Mod.Harvester" }, new[] { "Game.CompRefuelable" }).Role);
+        }
+        [Fact] public void AllowAll_FollowsTheRole_UnlessTheRuleSaysOtherwise() {
+            Assert.False(MachineRules.Defaults(MachineRole.Both).AllowAll); Assert.False(MachineRules.Defaults(MachineRole.Storage).AllowAll);
+            var rules = new[] {
+                new MachineRule(new[] { "Pod" }, null, null, MachineRole.Producer, AllowAll: false),
+                new MachineRule(new[] { "Vat" }, null, null, MachineRole.Both, AllowAll: true),
+            };
+            Assert.False(MachineRules.Pick(rules, "Pod", new string[0], new string[0]).AllowAll);
+            Assert.True(MachineRules.Pick(rules, "Vat", new string[0], new string[0]).AllowAll);
+        }
+        [Fact] public void Effective_WithoutARule_NeverAllowsAll() {
+            Assert.Equal(new RoleInfo(MachineRole.Producer, 0, 1), MachineRules.Effective(default, false, false, true));   // e.g. any container
+            Assert.False(MachineRules.Effective(default, false, true, false).AllowAll);
+            Assert.False(MachineRules.Effective(default, false, true, true).AllowAll);
+        }
+        [Fact] public void TailOpens_BehindStorageAndBuildingsWhoseRuleOpensAnInput() {
+            Assert.True(PortRules.TailOpens(MachineRules.Defaults(MachineRole.Storage), gives: true));
+            Assert.True(PortRules.TailOpens(MachineRules.Defaults(MachineRole.Producer), gives: true));
+            Assert.True(PortRules.TailOpens(MachineRules.Defaults(MachineRole.Both), gives: true));
+            Assert.False(PortRules.TailOpens(new RoleInfo(MachineRole.Producer, 0, 0), gives: true));   // a bench that only gives: its rule opens nothing
+            Assert.False(PortRules.TailOpens(new RoleInfo(MachineRole.Both, 0, 0), gives: true));
+            Assert.False(PortRules.TailOpens(MachineRules.Defaults(MachineRole.Consumer), gives: true));
+            Assert.False(PortRules.TailOpens(MachineRules.Defaults(MachineRole.Producer), gives: false));
+            Assert.False(PortRules.TailOpens(default, gives: true));
         }
         [Fact] public void BackSide() => Assert.Equal(Dir.West, PortSide.Back.ToDir(Dir.East));
     }
