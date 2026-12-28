@@ -1,6 +1,6 @@
 # ConveyorBelts v2.2: underground belts
 
-Status: **design, awaiting approval** (2026-12-28) · Branch: `feat/underground-belts` (to be created) · Builds on the
+Status: **implemented on feat/underground-belts** (2026-12-29) · Branch: `feat/underground-belts` · Builds on the
 v2 and v2.1 designs; where they differ, this one wins.
 
 Legend: **[You]** = your requirement or answer. **[Call]** = my decision, open to correction.

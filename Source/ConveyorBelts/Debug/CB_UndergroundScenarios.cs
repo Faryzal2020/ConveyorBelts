@@ -331,6 +331,35 @@ namespace ConveyorBelts
             Log.Message($"[CB] UG take hidden result: job={takePawn.CurJobDef?.defName ?? "none"} pawn at {takePawn.Position} steel carried={carried} stack still on a belt={onBelt}");
         }
 
+        /// <summary>Selects example A's entrance and looks at it, so a windowed run draws the selection line every frame.</summary>
+        [DebugAction(Cat, "UG: select entrance", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+        static void SelectEntrance()
+        {
+            var e = Ex("A");
+            var port = e == null ? null : PortAt(e.Entrance);
+            if (port == null) { Log.Warning("[CB] UG example A has no entrance"); return; }
+            Verse.Find.DesignatorManager.Deselect();
+            Verse.Find.Selector.ClearSelection();
+            Verse.Find.Selector.Select(port, playSound: false, forceDesignatorDeselect: false);
+            Verse.Find.CameraDriver.JumpToCurrentMapLoc(e.Start + new IntVec3(10, 0, 0));
+            Log.Message($"[CB] UG selected {port} (selected={Verse.Find.Selector.IsSelected(port)}), gizmos: {string.Join(", ", port.GetGizmos().OfType<Command>().Select(g => g.defaultLabel))}");
+        }
+
+        /// <summary>Selects the underground tool with a pending start and a stand-in mouse cell, so a windowed run draws the ghost.</summary>
+        [DebugAction(Cat, "UG: preview ghost", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+        static void PreviewGhost()
+        {
+            var e = Ex("A");
+            if (e == null) { Log.Warning("[CB] UG no example A"); return; }
+            var des = CB_UndergroundPlacementTests.Des();
+            Verse.Find.Selector.ClearSelection();
+            Verse.Find.DesignatorManager.Select(des);
+            des.pendingStart = e.Start + new IntVec3(0, 0, 3);
+            des.debugMouseCell = e.Start + new IntVec3(9, 0, 3);
+            var p = des.PairFor(des.debugMouseCell.Value);
+            Log.Message($"[CB] UG ghost preview: tool \"{des.Label}\" selected, pending {des.pendingStart}, buried={p.Buried}, ok={p.Report.Accepted}");
+        }
+
         /// <summary>Destroys the thing of the first buried stack (as if it rotted away); the map component must purge it.</summary>
         [DebugAction(Cat, "UG: destroy first buried item", allowedGameStates = AllowedGameStates.PlayingOnMap)]
         static void DestroyBuried()

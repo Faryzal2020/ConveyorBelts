@@ -244,6 +244,37 @@ namespace ConveyorBelts
                 + (entrance != null ? $", deconstruct work {DeconstructWork(entrance):0}" : ""));
         }
 
+        /// <summary>One stack of 10 steel at the start of the colonist-built row.</summary>
+        [DebugAction(Cat, "UG: colonist seed", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+        static void ColonistSeed()
+        {
+            var map = Find.CurrentMap;
+            if (!colonyOrigin.IsValid) { Log.Warning("[CB] UG no colonist build set up"); return; }
+            var s = new IntVec3(colonyOrigin.x + 3, 0, colonyOrigin.z + 4);
+            bool ok = CB_UndergroundScenarios.SeedAt(MapComponent_Belts.For(map), s, 0f, ThingDefOf.Steel, 10);
+            Log.Message($"[CB] UG colonist seed: Steel x10 on {s}: {(ok ? "ok" : "REFUSED")}");
+        }
+
+        /// <summary>Where the seeded stack is: on which belt tile, or loose after the row's end.</summary>
+        [DebugAction(Cat, "UG: colonist flow report", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+        static void ColonistFlow()
+        {
+            var map = Find.CurrentMap;
+            if (!colonyOrigin.IsValid) { Log.Warning("[CB] UG no colonist build set up"); return; }
+            var s = new IntVec3(colonyOrigin.x + 3, 0, colonyOrigin.z + 4);
+            var comp = MapComponent_Belts.For(map);
+            var parts = new List<string>();
+            for (int i = 0; i <= 11; i++)
+            {
+                var c = s + new IntVec3(i, 0, 0);
+                foreach (var it in comp.Sim.ItemsAt(c.ToCell()))
+                    parts.Add($"x{it.Count} tile{i} p={it.Progress:0.00}{(comp.Sim.IsVisible(c.ToCell(), it) ? "" : " buried")}");
+                foreach (var t in c.GetThingList(map))
+                    if (t.def == ThingDefOf.Steel) parts.Add($"Steel x{t.stackCount} ground@{i}");
+            }
+            Log.Message($"[CB] UG colonist flow, tick {Find.TickManager.TicksGame}: {(parts.Count == 0 ? "nothing" : string.Join(", ", parts))}");
+        }
+
         [DebugAction(Cat, "UG: colonist deconstruct exit", allowedGameStates = AllowedGameStates.PlayingOnMap)]
         static void ColonistDeconstruct()
         {

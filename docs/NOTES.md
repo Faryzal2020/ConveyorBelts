@@ -2,7 +2,7 @@
 
 A mod for RimWorld 1.7. Adds conveyor belts with built-in ports, driven by motors.
 
-Requires Harmony. Core only. Architect tab: **conveyors**. Design: `docs/superpowers/specs/2026-12-28-belt-revamp-design.md` (v2) and `2026-12-28-machine-roles-design.md` (v2.1, wins where they differ); both win over `PLAN.md` and the v1.1 design.
+Requires Harmony. Core only. Architect tab: **conveyors**. Design: `docs/superpowers/specs/2026-12-28-belt-revamp-design.md` (v2), `2026-12-28-machine-roles-design.md` (v2.1) and `2026-12-28-underground-belts-design.md` (v2.2); the later one wins where they differ, and all win over `PLAN.md` and the v1.1 design.
 
 ## What it does
 
@@ -19,6 +19,12 @@ Requires Harmony. Core only. Architect tab: **conveyors**. Design: `docs/superpo
 - **Config tab:** front on top, left and right as the belt sees them, **Rotate** turns the belt a quarter clockwise in place (items and settings stay). Each direction shows what it faces. Copy / Paste gizmos copy all three directions.
 - **Motors** (belt motor, fast, express): put one next to a line; it faces the belt and drives the whole line at its own speed and stack limit. The powered motor with the highest tier drives; others stand by. **Upgrade / Downgrade** on the motor places a replacement on the same cell. No powered motor: the line and its ports stop.
 - Right-click a belt tile holding items for "Pick up" / "Haul to stockpile". Belt items keep rotting and count toward colony wealth.
+- **Underground belt** (the second tool in the tab): click the entrance, then the exit; the exit snaps into a straight line, 1 to 16 buried tiles. Anything may be above the buried tiles; tunnels may cross at right angles but not run along each other. Ports go on free cells only.
+  - The entrance, the tunnel and the exit are part of the row they sit in: one motor drives the belt before, the tunnel and the belt after, at its own speed and stack limit. Each buried tile holds two stacks and takes as long to cross as a surface tile.
+  - Items are drawn only on the open half of a port tile (the entrance's first half, the exit's second). What is not drawn cannot be picked up. When the row stops, buried items stay where they are.
+  - The entrance takes items only from the belt behind it; the exit only from its tunnel, and hands on like a belt head (belt, machine in front, ground). No side ports, filters, Config tab or Rotate.
+  - The two ports are one thing. Cancelling one half's blueprint or frame cancels the other (a finished half is removed with a full refund). Deconstructing either removes both, takes the pair's whole work and drops the buried items beside the port worked on. A port destroyed by damage takes the other with it; buried items come up at the nearer end.
+  - Selecting a port draws a line to its partner and shows the tunnel's length and how many stacks are buried.
 
 ## Machine roles
 
@@ -63,7 +69,11 @@ The highest `priority` wins (built-ins are negative, so any rule with the defaul
 | Fast belt motor | 3 tiles/s | 25 | 20 W + 10 W per tile + 25 W per open port | 20 steel, 2 components |
 | Express belt motor | 6 tiles/s | 75 | 20 W + 20 W per tile + 25 W per open port | 30 steel, 4 components |
 
+| Underground entrance / exit | the motor's | the motor's | a buried tile costs the motor 3× its per-tile watts (15 / 30 / 60 W) | each port 10 steel + 5 stone blocks, 300 work; each buried tile +4 steel, +4 blocks, +150 work, charged to the entrance |
+
 Two items per tile. A port's arm takes one stack per cycle: 20 / 10 / 5 ticks by motor tier. Standby motor: 5 W.
+
+Underground numbers are in `Defs/ThingDefs_Buildings/CB_Underground.xml` (the entrance's `UndergroundExtension`). The ports are made of any one kind of stone block, picked when placing; the stone changes hit points only, never the work. A finished port's work (what deconstructing it takes) is the pair's total: 750 with 1 buried tile, 3000 with 16.
 
 ## Textures
 
@@ -77,6 +87,9 @@ All belt and port art is 256×256, drawn for a belt heading **north**; the code 
 | `Port/Input/` | `0.png`…`7.png` | side inputs: the same motion, its own art |
 | `Port/Tail/` | `0.png` | the tail port: one still frame at the belt's back (bottom) edge, no arm |
 | `Belt/Icon.png` | | build icon, blueprint, ghost |
+| `Underground/Entrance/` | `0.png` | the entrance's cover: a still plate over the front half (top half of the image); the tail belt set shows on the other half |
+| `Underground/Exit/` | `0.png` | the exit's cover: over the back half (bottom half of the image); the head belt set shows on the other half |
+| `Underground/EntranceIcon.png`, `ExitIcon.png` | | blueprint, frame and ghost of each port; the entrance icon is also the tool's icon |
 
 One loop of a belt set moves the pattern by one segment; a tile is 6 segments. A folder may hold more or fewer frames (numbered from 0 without gaps); the code uses what it finds. The files in the repo are placeholders from `python3 -I tools/make_textures.py`; replace them file for file.
 
@@ -84,7 +97,7 @@ One loop of a belt set moves the pattern by one segment; a tile is 6 segments. A
 
 ```bash
 cd Source/ConveyorBelts && dotnet build -c Release     # writes ../../Assemblies/ConveyorBelts.dll
-cd ../ConveyorBelts.Tests && dotnet test               # 120 unit tests (Sim/ only, no RimWorld references)
+cd ../ConveyorBelts.Tests && dotnet test               # 137 unit tests (Sim/ only, no RimWorld references)
 ```
 
 Needs the game's `Assembly-CSharp.dll` (see the csproj). No hot reload in 1.7: restart after rebuilding. Dev-mode debug actions (category "Conveyor Belts") build port scenarios, dump state, log what the renderer draws, and run the perf layouts; they were driven with `RimTestHarness`.
@@ -118,7 +131,31 @@ Needs the game's `Assembly-CSharp.dll` (see the csproj). No hot reload in 1.7: r
 | Perf, 2,000 tiles / 4,000 items | tick 0.15-0.35 ms (ports 0.01 ms); draw 2.1 ms/frame with everything in view, 60 fps |
 | What is drawn ("Test: log draw plan") | end/mid halves per tile correct; left port faces W/N/E/S on belts heading N/E/S/W; belt frame advances on running lines |
 
+## Verification, underground belts (2026-12-29, RimWorld 1.7.5041, quicktest map, `log level=error` empty)
+
+Debug actions "UG: …" build the examples and run the test tables; all of it was driven with `RimTestHarness`.
+
+| Check | Result |
+|---|---|
+| A (5 tiles, motor) → entrance → 8 buried under a wall and a crossing row → exit → B (5 tiles, no motor) | one row, "Driving 20 tiles, 200 W"; 3 stacks buried at 450 ticks, 30 steel on the ground after B at 1000 |
+| Exit spawned before the entrance, motor on the far side, shelf in front of B | linked; 30 steel in the shelf |
+| Motor power cut with 3 stacks buried, 600 ticks | progress of every stack unchanged |
+| Save / load with stacks buried in both examples | belt dump (8 lines) identical before and after; both pairs linked; items keep moving |
+| Totals | 60 steel in, 60 out on each example |
+| A buried stack's thing destroyed (as if rotted away) | purged, one stack fewer, no error |
+| Deconstruct the exit with the motor off and 2 stacks buried | both ports gone; the 20 buried steel beside the exit; each port's refund beside itself |
+| Kill the entrance with 3 stacks buried | both ports gone; 10 steel at the entrance, 20 at the exit (split by the tunnel's middle) |
+| Drawing plan, four directions | entrance: tail half + cover; exit: head half + cover; rotation follows the row |
+| Windowed run, 3 stacks buried + 1 on a surface tile in view | "1 items in view", 60 fps; no error with a port selected (selection line) or with the tool's ghost showing |
+| Pick-up menu on the entrance with stacks buried | no options; a colonist sent for a stack that went under took nothing |
+| "UG: placement tests" | 23/23: lengths 1, 8, 16; refusals (0, 17, same cell, port on a belt / wall / belt blueprint, along / inside / containing / overlapping another tunnel, opposite direction, map edge); crossing; tunnel right after another; belt path over a planned or built port; god mode |
+| "UG: price tests" | 14/14: blueprint, frame and refund prices for 1, 8, 16 buried (8: entrance 42 steel / 37 blocks / 1500 work, exit 10 / 5 / 300); port work 300 whatever the stone; finished pair 1800 and 3000; cancel each half in each stage; failed construction keeps the pair; deconstruct refunds |
+| Built by colonists, 3 buried | 22 steel + 17 blocks delivered to the entrance, 10 + 5 to the exit; linked; a stack went through; exit designated for deconstruction: both gone, half the materials back |
+
 ## Not checked on screen
+
+Underground belts: the covers and belt halves in all four directions, items sliding under a cover, the line and outline when a port is selected, the tool's ghost and price read-out, the tool's button in the architect tab. (The code that draws them ran in a windowed game without errors; nobody has looked.)
+
 
 The harness could not take a screenshot on this machine, so nobody has looked at these yet:
 
@@ -129,6 +166,10 @@ The harness could not take a screenshot on this machine, so nobody has looked at
 
 ## Known limits
 
+- Underground ports go on free cells only: remove a belt tile before putting a port there.
+- An underground entrance is fed only by the belt directly behind it (no storage or machine behind it, no side inputs); a belt pointing at a port from the side, or at an exit from behind, waits.
+- Underground ports have no filters. Buried items rot at the temperature of the entrance cell.
+- A port's cover is not tinted by the stone it is made of.
 - Old saves are not migrated: v1 belts, fast/express belts and the three port buildings disappear on load; items that were on them are dropped on their cells.
 - Nothing is a haul destination: items get onto a belt only through an input port.
 - A side input needs the tile's centre free to start (no other item on the tile except one at the very start or end), so on a packed line it waits.
