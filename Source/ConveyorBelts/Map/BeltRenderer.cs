@@ -4,22 +4,100 @@ using Verse;
 
 namespace ConveyorBelts
 {
-    /// <summary>Draws unspawned belt items at their interpolated positions (called from MapComponentDraw).</summary>
+    /// <summary>
+    /// Draws the belts (they are not in the map mesh), their ports and the items riding them, every frame, from
+    /// MapComponentDraw. A tile is two quads on the same spot: a tail set and a head set, each "end" or "mid" by its
+    /// neighbour in the row. An open port is a third quad on top, turned to its side.
+    /// </summary>
     public static class BeltRenderer
     {
+        static readonly float BeltY = AltitudeLayer.FloorEmplacement.AltitudeFor();
+        static readonly float PortY = AltitudeLayer.ItemImportant.AltitudeFor();
+        static readonly Quaternion[] Quats =
+        {
+            Quaternion.AngleAxis(0f, Vector3.up), Quaternion.AngleAxis(90f, Vector3.up),
+            Quaternion.AngleAxis(180f, Vector3.up), Quaternion.AngleAxis(270f, Vector3.up),
+        };
+
+        /// <summary>What one tile shows right now: which sets, which frame, which ports and their arm frames.</summary>
+        public struct TilePlan
+        {
+            public Dir Dir;
+            public bool TailMid, HeadMid;
+            public int Frame;
+            /// <summary>Bit per PortSide that is drawn.</summary>
+            public int Ports;
+            public int ArmFront, ArmLeft, ArmRight;
+            public int ArmFrame(PortSide s) => s == PortSide.Left ? ArmLeft : s == PortSide.Right ? ArmRight : ArmFront;
+        }
+
+        public static TilePlan PlanFor(MapComponent_Belts comp, Building_Belt b, int now)
+        {
+            var sim = comp.Sim;
+            var cell = b.Position.ToCell();
+            var dir = b.Rotation.ToDir();
+            int line = sim.LineIdAt(cell);
+            var plan = new TilePlan
+            {
+                Dir = dir,
+                // "mid" = the row carries on: the neighbour is a belt heading the same way.
+                TailMid = sim.TryGetBelt(cell.Step(dir.Opposite()), out var rd) && rd == dir,
+                HeadMid = sim.TryGetBelt(cell.Step(dir), out var fd) && fd == dir,
+                Frame = sim.IsLineRunning(line) ? comp.BeltFrame(sim.LineTier(line)) : 0,
+            };
+            if (b.OpenPortCount == 0) return plan;
+            int frames = BeltTextures.Port.Length;
+            for (var side = PortSide.Front; side <= PortSide.Right; side++)
+            {
+                var p = b.Port(side);
+                if (side == PortSide.Front ? !b.FrontPortActive : p.Mode == PortMode.Disabled) continue;
+                plan.Ports |= 1 << (int)side;
+                int f = BeltAnim.ArmFrame(now - p.CycleStart, p.CycleTicks, frames);
+                if (side == PortSide.Left) plan.ArmLeft = f; else if (side == PortSide.Right) plan.ArmRight = f; else plan.ArmFront = f;
+            }
+            return plan;
+        }
+
         /// <summary>Returns the number of items drawn (in view and not fogged).</summary>
         public static int Draw(MapComponent_Belts comp)
         {
-            if (comp.Store.Count == 0 || comp.map != Find.CurrentMap) return 0;
-            int drawn = 0;
+            if (comp.map != Find.CurrentMap) return 0;
+            var belts = comp.AllBelts;
+            if (belts.Count == 0) return 0;
             var view = Find.CameraDriver.CurrentViewRect.ExpandedBy(1);
             var fog = comp.map.fogGrid;
+            var sim = comp.Sim;
+            int now = Find.TickManager.TicksGame;
+            var mesh = MeshPool.plane10;
+
+            for (int i = 0; i < belts.Count; i++)
+            {
+                var b = belts[i];
+                var c = b.Position;
+                if (!view.Contains(c) || fog.IsFogged(c)) continue;
+                var plan = PlanFor(comp, b, now);
+                var pos = c.ToVector3Shifted();
+                var q = Quats[(int)plan.Dir];
+                pos.y = BeltY;
+                GenDraw.DrawMeshNowOrLater(mesh, pos, q, (plan.TailMid ? BeltTextures.TailMid : BeltTextures.TailEnd)[plan.Frame], drawNow: false);
+                pos.y = BeltY + 0.002f;
+                GenDraw.DrawMeshNowOrLater(mesh, pos, q, (plan.HeadMid ? BeltTextures.HeadMid : BeltTextures.HeadEnd)[plan.Frame], drawNow: false);
+
+                if (plan.Ports == 0) continue;
+                pos.y = PortY;
+                for (var side = PortSide.Front; side <= PortSide.Right; side++)
+                    if ((plan.Ports & (1 << (int)side)) != 0)
+                        GenDraw.DrawMeshNowOrLater(mesh, pos, Quats[(int)side.ToDir(plan.Dir)], BeltTextures.Port[plan.ArmFrame(side)], drawNow: false);
+            }
+
+            if (comp.Store.Count == 0) return 0;
+            int drawn = 0;
             float y = AltitudeLayer.Item.AltitudeFor();
-            foreach (var (cell, item) in comp.Sim.AllItems())
+            foreach (var (cell, item) in sim.AllItems())
             {
                 var c = cell.ToIntVec3();
                 if (!view.Contains(c) || fog.IsFogged(c)) continue;
-                if (!comp.Sim.TryGetBelt(cell, out var dir)) continue;
+                if (!sim.TryGetBelt(cell, out var dir)) continue;
                 var t = comp.Store.Get(item.Handle);
                 if (t == null) continue;
                 var (dx, dz) = BeltSim.LocalPos(item.EnteredFrom, dir, item.Progress);

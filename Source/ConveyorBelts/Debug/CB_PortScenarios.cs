@@ -85,7 +85,7 @@ namespace ConveyorBelts
         static void Build()
         {
             var map = CurMap();
-            const int W = 16, H = 48;
+            const int W = 24, H = 54;
             IntVec3 o = IntVec3.Invalid;
             for (int r = 0; r < 110 && !o.IsValid; r++)
                 foreach (var c in GenRadial.RadialCellsAround(map.Center, r, true))
@@ -178,6 +178,20 @@ namespace ConveyorBelts
             Shelf(map, Up(i1, 0)); Put(map, Up(i1, 0), steel, 75);
             InputAll(i1.Belts[0], PortSide.Left);
             Shelf(map, End(i1));
+
+            // J: one two-tile line per direction, each with a shelf on its left (so the port's side can be checked by eye).
+            var jBase = new IntVec3(o.x + 4, 0, o.z + 3 + n++ * 5);
+            var jBelts = new List<Building_Belt>();
+            for (int k = 0; k < 4; k++)
+            {
+                var rot = new Rot4(k);
+                var first = jBase + new IntVec3(k * 5, 0, 0);
+                jBelts.Add((Building_Belt)BeltGizmos.SpawnBelt(BeltGizmos.BeltDef, first, rot, map, null));
+                jBelts.Add((Building_Belt)BeltGizmos.SpawnBelt(BeltGizmos.BeltDef, first + rot.FacingCell, rot, map, null));
+                ForcePower(Building(map, "CB_BeltMotor", first - rot.FacingCell, rot), true);
+                Shelf(map, first + rot.Rotated(RotationDirection.Counterclockwise).FacingCell);
+            }
+            rows.Add(new Row { Label = "J four directions", Start = jBase, Belts = jBelts, Area = new CellRect(jBase.x - 2, jBase.z - 2, 20, 5) });
 
             Log.Message($"[CB] port scenarios built at ({o.x},{o.z}), shelves are {ShelfDef}; rows: " +
                         string.Join("; ", rows.Select(r => $"{r.Label} @({r.Start.x},{r.Start.z})")));
@@ -274,6 +288,36 @@ namespace ConveyorBelts
             Log.Message($"[CB] scenario H before: tile 1: {PortText(r.Belts[1])}");
             Filter(r.Belts[1], PortSide.Left, true, ThingDefOf.WoodLog);
             Log.Message($"[CB] scenario H after: tile 1: {PortText(r.Belts[1])}");
+        }
+
+        /// <summary>
+        /// What BeltRenderer draws for every scenario tile right now (headless runs draw nothing, so this is how the
+        /// choice of sets, frames and port sides is checked): set halves, belt frame, and per port its map side and arm frame.
+        /// </summary>
+        [DebugAction(Cat, "Test: log draw plan", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+        static void DrawPlan()
+        {
+            var map = CurMap();
+            if (rowsMap != map || rows.Count == 0) { Log.Warning("[CB] no port scenarios on this map"); return; }
+            var comp = MapComponent_Belts.For(map);
+            comp.AdvanceBeltPhases();   // what MapComponentDraw does once per frame
+            int now = Verse.Find.TickManager.TicksGame;
+            Log.Message($"[CB] draw plan, tick {now}; sets: tail end/mid {BeltTextures.TailEnd.Length}/{BeltTextures.TailMid.Length} frames, head end/mid {BeltTextures.HeadEnd.Length}/{BeltTextures.HeadMid.Length}, port {BeltTextures.Port.Length}");
+            foreach (var r in rows)
+            {
+                var sb = new StringBuilder($"[CB] plan {r.Label.Substring(0, 1)}:");
+                foreach (var b in r.Belts)
+                {
+                    if (!b.Spawned) continue;
+                    var p = BeltRenderer.PlanFor(comp, b, now);
+                    sb.Append($" ({b.Position.x - r.Start.x},{b.Position.z - r.Start.z}){p.Dir.ToString()[0]} T{(p.TailMid ? "mid" : "end")}+H{(p.HeadMid ? "mid" : "end")} f{p.Frame}");
+                    for (var side = PortSide.Front; side <= PortSide.Right; side++)
+                        if ((p.Ports & (1 << (int)side)) != 0)
+                            sb.Append($" {side}port>{side.ToDir(p.Dir)} arm{p.ArmFrame(side)}");
+                    sb.Append(';');
+                }
+                Log.Message(sb.ToString());
+            }
         }
 
         /// <summary>Steel and wood everywhere on the map (spawned stacks, belt items, pawn inventories and carried things).</summary>

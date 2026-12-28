@@ -378,9 +378,29 @@ namespace ConveyorBelts
             Store.Orphans.Clear();
         }
 
+        // Belt animation: one phase per motor tier, advanced once per drawn frame by the ticks since the last one,
+        // so every running line of a tier shows the same frame and a paused game freezes the belts.
+        readonly float[] beltPhase = new float[3];
+        int beltPhaseTick = -1;
+
+        /// <summary>The belt-set frame a running line of this tier shows now.</summary>
+        public int BeltFrame(int tier)
+            => BeltAnim.Frame(beltPhase[tier < 0 ? 0 : tier > 2 ? 2 : tier], BeltTextures.BeltFrames);
+
+        internal void AdvanceBeltPhases()
+        {
+            int now = Find.TickManager.TicksGame;
+            int ticks = beltPhaseTick < 0 ? 0 : now - beltPhaseTick;
+            beltPhaseTick = now;
+            if (ticks <= 0) return;
+            for (int t = 0; t < beltPhase.Length; t++)
+                beltPhase[t] = BeltAnim.Advance(beltPhase[t], Tiers.Get(t).TilesPerTick, ticks, BeltTextures.BeltFrames);
+        }
+
         public override void MapComponentDraw()
         {
             long t0 = Stopwatch.GetTimestamp();
+            AdvanceBeltPhases();
             PerfDrawnItems += BeltRenderer.Draw(this);
             PerfDrawTicks += Stopwatch.GetTimestamp() - t0;
             PerfDrawSamples++;
