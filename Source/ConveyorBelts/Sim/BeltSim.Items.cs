@@ -7,15 +7,24 @@ namespace ConveyorBelts.Sim
         const float MinGap = 0.5f;
         const int ItemsPerTile = 2;
 
-        readonly Dictionary<Cell, IBeltSink> sinks = new Dictionary<Cell, IBeltSink>();
-        readonly Dictionary<Cell, Dir> sinkLast = new Dictionary<Cell, Dir>();
         readonly Dictionary<Cell, int> pending = new Dictionary<Cell, int>();   // receiving cell -> bitmask of fromSide dirs
         byte[] lineRun = new byte[0];                                            // 0 unknown, 1 running, 2 stopped (per tick)
 
-        public void AddSink(Cell c, IBeltSink sink) { sinks[c] = sink; sinkLast.Remove(c); }
-        public void RemoveSink(Cell c) { sinks.Remove(c); sinkLast.Remove(c); }
+        readonly List<(Cell Cell, long Handle)> endWaiting = new List<(Cell, long)>();
 
-        public int MaxStackAt(Cell belt) => Belts.TryGetValue(belt, out var b) ? Tiers.Get(b.Tier).MaxStack : 0;
+        /// <summary>
+        /// Filled by each Tick: front items at the end of a running tile whose front cell holds no belt (an open end).
+        /// The host decides what happens to them (a port, the ground) after the tick.
+        /// </summary>
+        public IReadOnlyList<(Cell Cell, long Handle)> EndWaiting => endWaiting;
+
+        TierSpec SpecOf(BeltCell b) => Tiers.Get(b.LineId >= 0 && b.LineId < lineTier.Length ? lineTier[b.LineId] : Tiers.Basic);
+
+        public int MaxStackAt(Cell belt)
+        {
+            EnsureDrivers();
+            return Belts.TryGetValue(belt, out var b) ? SpecOf(b).MaxStack : 0;
+        }
 
         static bool HasEntrySpace(BeltCell b)
         {
@@ -28,8 +37,9 @@ namespace ConveyorBelts.Sim
 
         public bool TryInsert(Cell belt, Dir fromSide, long handle, int count)
         {
+            EnsureDrivers();
             if (!Belts.TryGetValue(belt, out var b)) return false;
-            if (count <= 0 || b.Dir == fromSide || count > Tiers.Get(b.Tier).MaxStack || !HasEntrySpace(b)) return false;
+            if (count <= 0 || b.Dir == fromSide || count > SpecOf(b).MaxStack || !HasEntrySpace(b)) return false;
             b.Items.Add(new BeltItem { Handle = handle, Count = count, Progress = 0f, EnteredFrom = fromSide });
             return true;
         }
@@ -89,7 +99,8 @@ namespace ConveyorBelts.Sim
 
         public void Tick()
         {
-            EnsureLines();
+            EnsureDrivers();
+            endWaiting.Clear();
             if (RequireMotors)
             {
                 if (lineRun.Length < lines.Count) lineRun = new byte[lines.Count];
@@ -127,19 +138,14 @@ namespace ConveyorBelts.Sim
             {
                 var r = kv.Key;
                 int mask = kv.Value;
-                Belts.TryGetValue(r, out var target);
-                Dir last = Dir.North; bool hasLast = false;
-                if (target != null) { last = target.LastFrom; hasLast = target.HasLast; }
-                else if (sinks.ContainsKey(r) && sinkLast.TryGetValue(r, out var sl)) { last = sl; hasLast = true; }
-
-                int start = hasLast ? (int)last + 1 : 0;
+                var target = Belts[r];
+                int start = target.HasLast ? (int)target.LastFrom + 1 : 0;
                 for (int k = 0; k < 4; k++)
                 {
                     var d = (Dir)((start + k) & 3);
                     if ((mask & (1 << (int)d)) == 0) continue;
-                    if (!TryTransfer(r.Step(d), d, r, target)) continue;
-                    if (target != null) { target.LastFrom = d; target.HasLast = true; }
-                    else sinkLast[r] = d;
+                    if (!TryTransfer(r.Step(d), d, target)) continue;
+                    target.LastFrom = d; target.HasLast = true;
                     break;
                 }
             }
@@ -151,7 +157,7 @@ namespace ConveyorBelts.Sim
 
         void AdvanceTile(Cell cell, BeltCell b)
         {
-            float speed = Tiers.Get(b.Tier).TilesPerTick;
+            float speed = SpecOf(b).TilesPerTick;
             float limit = 1f;
             // Don't advance into the space of the item ahead on the receiving belt.
             if (Belts.TryGetValue(cell.Step(b.Dir), out var rb) && rb.Dir != b.Dir.Opposite() && rb.Items.Count > 0)
@@ -174,41 +180,35 @@ namespace ConveyorBelts.Sim
             {
                 var dir = b.Dir;
                 var r = cell.Step(dir);
-                pending.TryGetValue(r, out int mask);
-                pending[r] = mask | (1 << (int)dir.Opposite());   // fromSide as seen by the receiver
+                if (!Belts.ContainsKey(r)) endWaiting.Add((cell, b.Items[0].Handle));
+                else
+                {
+                    pending.TryGetValue(r, out int mask);
+                    pending[r] = mask | (1 << (int)dir.Opposite());   // fromSide as seen by the receiver
+                }
             }
         }
 
-        bool TryTransfer(Cell src, Dir fromSide, Cell r, BeltCell target)
+        bool TryTransfer(Cell src, Dir fromSide, BeltCell target)
         {
             var sb = Belts[src];
             if (sb.Items.Count == 0 || sb.Items[0].Progress < 1f - Eps) return false;
             var item = sb.Items[0];
-
-            if (target != null)
+            if (target.Dir == fromSide || !HasEntrySpace(target)) return false;
+            int max = SpecOf(target).MaxStack;
+            if (item.Count > max)
             {
-                if (target.Dir == fromSide || !HasEntrySpace(target)) return false;
-                int max = Tiers.Get(target.Tier).MaxStack;
-                if (item.Count > max)
-                {
-                    long nh = host.Split(item.Handle, max);
-                    item.Count -= max;
-                    sb.Items[0] = item;
-                    target.Items.Add(new BeltItem { Handle = nh, Count = max, Progress = 0f, EnteredFrom = fromSide });
-                }
-                else
-                {
-                    sb.Items.RemoveAt(0);
-                    target.Items.Add(new BeltItem { Handle = item.Handle, Count = item.Count, Progress = 0f, EnteredFrom = fromSide });
-                }
-                return true;
+                long nh = host.Split(item.Handle, max);
+                item.Count -= max;
+                sb.Items[0] = item;
+                target.Items.Add(new BeltItem { Handle = nh, Count = max, Progress = 0f, EnteredFrom = fromSide });
             }
-            if (sinks.TryGetValue(r, out var sink) && sink.TryAccept(item.Handle, item.Count, fromSide))
+            else
             {
                 sb.Items.RemoveAt(0);
-                return true;
+                target.Items.Add(new BeltItem { Handle = item.Handle, Count = item.Count, Progress = 0f, EnteredFrom = fromSide });
             }
-            return false;
+            return true;
         }
     }
 }

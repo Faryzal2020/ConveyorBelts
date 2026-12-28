@@ -9,7 +9,7 @@ namespace ConveyorBelts.Sim
         internal sealed class BeltCell
         {
             public Dir Dir;
-            public int Tier;
+            public int PortCount;    // open ports on this tile (motor power)
             public readonly List<BeltItem> Items = new List<BeltItem>(2);
             public int LineId = -1;
             public Dir LastFrom;   // round-robin cursor for merging inputs (valid when HasLast)
@@ -26,12 +26,13 @@ namespace ConveyorBelts.Sim
         public bool RequireMotors { get; set; } = true;
         public int BeltCount => Belts.Count;
 
-        public void AddBelt(Cell c, Dir dir, int tier) => SetBelt(c, dir, tier);
+        public void AddBelt(Cell c, Dir dir) => SetBelt(c, dir);
 
-        public void SetBelt(Cell c, Dir dir, int tier)
+        /// <summary>Adds the belt, or turns the one already there (its items and port flags stay).</summary>
+        public void SetBelt(Cell c, Dir dir)
         {
-            if (Belts.TryGetValue(c, out var b)) { b.Dir = dir; b.Tier = tier; }
-            else Belts[c] = new BeltCell { Dir = dir, Tier = tier };
+            if (Belts.TryGetValue(c, out var b)) b.Dir = dir;
+            else Belts[c] = new BeltCell { Dir = dir };
             linesDirty = true;
         }
 
@@ -43,10 +44,10 @@ namespace ConveyorBelts.Sim
             linesDirty = true;
         }
 
-        public bool TryGetBelt(Cell c, out Dir dir, out int tier)
+        public bool TryGetBelt(Cell c, out Dir dir)
         {
-            if (Belts.TryGetValue(c, out var b)) { dir = b.Dir; tier = b.Tier; return true; }
-            dir = default; tier = 0; return false;
+            if (Belts.TryGetValue(c, out var b)) { dir = b.Dir; return true; }
+            dir = default; return false;
         }
     }
 }
