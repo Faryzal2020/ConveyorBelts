@@ -1,12 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Defs>
-  <ThingDef Abstract="True" Name="CB_BeltBase" ParentName="BuildingBase">
+  <ThingDef ParentName="BuildingBase">
+    <defName>CB_Belt</defName>
+    <label>conveyor belt</label>
+    <description>Carries items one way. Needs a motor. Open ports on its sides and head in the Config tab.</description>
     <thingClass>ConveyorBelts.Building_Belt</thingClass>
     <category>Building</category>
+    <!-- Drawn every frame by BeltRenderer (animated tail + head + port sets); this graphic is the icon, blueprint and frame. -->
+    <drawerType>None</drawerType>
     <graphicData>
-      <graphicClass>Graphic_Multi</graphicClass>
+      <texPath>ConveyorBelts/Belt/Icon</texPath>
+      <graphicClass>Graphic_Single</graphicClass>
       <drawSize>(1,1)</drawSize>
     </graphicData>
+    <uiIconPath>ConveyorBelts/Belt/Icon</uiIconPath>
     <building>
       <isEdifice>false</isEdifice>
       <isInert>true</isInert>
@@ -19,11 +26,11 @@
     <useHitPoints>true</useHitPoints>
     <leaveResourcesWhenKilled>false</leaveResourcesWhenKilled>
     <designationCategory>CB_Conveyors</designationCategory>
-    <!-- placed by the two-click Designator_BeltPath_* (CB_Conveyors specialDesignatorClasses) -->
+    <!-- placed by the two-click Designator_BeltPath (CB_Conveyors specialDesignatorClasses) -->
     <canGenerateDefaultDesignator>false</canGenerateDefaultDesignator>
-    <replaceTags>
-      <li>ConveyorBelt</li>
-    </replaceTags>
+    <inspectorTabs>
+      <li>ConveyorBelts.ITab_Port</li>
+    </inspectorTabs>
     <statBases>
       <MaxHitPoints>80</MaxHitPoints>
       <WorkToBuild>35</WorkToBuild>
@@ -33,50 +40,5 @@
     <costList>
       <Steel>1</Steel>
     </costList>
-  </ThingDef>
-
-  <ThingDef ParentName="CB_BeltBase">
-    <defName>CB_Belt_Basic</defName>
-    <label>basic conveyor belt</label>
-    <description>A slow conveyor belt (1.5 tiles/s, stack 10, 5 W per tile). Needs a motor.</description>
-    <graphicData>
-      <texPath>ConveyorBelts/Belt_Basic</texPath>
-    </graphicData>
-    <uiIconPath>ConveyorBelts/Belt_Basic_north</uiIconPath>
-    <modExtensions>
-      <li Class="ConveyorBelts.BeltTierExtension">
-        <tier>0</tier>
-      </li>
-    </modExtensions>
-  </ThingDef>
-
-  <ThingDef ParentName="CB_BeltBase">
-    <defName>CB_Belt_Fast</defName>
-    <label>fast conveyor belt</label>
-    <description>A fast conveyor belt (3 tiles/s, stack 25, 10 W per tile). Needs a motor.</description>
-    <graphicData>
-      <texPath>ConveyorBelts/Belt_Fast</texPath>
-    </graphicData>
-    <uiIconPath>ConveyorBelts/Belt_Fast_north</uiIconPath>
-    <modExtensions>
-      <li Class="ConveyorBelts.BeltTierExtension">
-        <tier>1</tier>
-      </li>
-    </modExtensions>
-  </ThingDef>
-
-  <ThingDef ParentName="CB_BeltBase">
-    <defName>CB_Belt_Express</defName>
-    <label>express conveyor belt</label>
-    <description>An express conveyor belt (6 tiles/s, stack 75, 20 W per tile). Needs a motor.</description>
-    <graphicData>
-      <texPath>ConveyorBelts/Belt_Express</texPath>
-    </graphicData>
-    <uiIconPath>ConveyorBelts/Belt_Express_north</uiIconPath>
-    <modExtensions>
-      <li Class="ConveyorBelts.BeltTierExtension">
-        <tier>2</tier>
-      </li>
-    </modExtensions>
   </ThingDef>
 </Defs>

@@ -5,9 +5,7 @@
     <label>conveyors</label>
     <order>260</order>
     <specialDesignatorClasses>
-      <li>ConveyorBelts.Designator_BeltPath_Basic</li>
-      <li>ConveyorBelts.Designator_BeltPath_Fast</li>
-      <li>ConveyorBelts.Designator_BeltPath_Express</li>
+      <li>ConveyorBelts.Designator_BeltPath</li>
     </specialDesignatorClasses>
   </DesignationCategoryDef>
 </Defs>

@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Defs>
-  <ThingDef Abstract="True" Name="CB_MachineBase" ParentName="BuildingBase">
+  <ThingDef Abstract="True" Name="CB_MotorBase" ParentName="BuildingBase">
+    <thingClass>ConveyorBelts.Building_BeltMotor</thingClass>
     <category>Building</category>
+    <tickerType>Normal</tickerType>
     <graphicData>
       <graphicClass>Graphic_Multi</graphicClass>
       <drawSize>(1,1)</drawSize>
@@ -14,28 +16,16 @@
     <useHitPoints>true</useHitPoints>
     <leaveResourcesWhenKilled>true</leaveResourcesWhenKilled>
     <designationCategory>CB_Conveyors</designationCategory>
+    <!-- one motor replaces another in place (Upgrade / Downgrade) -->
+    <replaceTags>
+      <li>CB_BeltMotor</li>
+    </replaceTags>
     <statBases>
       <MaxHitPoints>100</MaxHitPoints>
       <WorkToBuild>400</WorkToBuild>
       <Flammability>0.5</Flammability>
       <Beauty>-2</Beauty>
     </statBases>
-    <costList>
-      <Steel>10</Steel>
-      <ComponentIndustrial>1</ComponentIndustrial>
-    </costList>
-  </ThingDef>
-
-  <ThingDef ParentName="CB_MachineBase">
-    <defName>CB_BeltMotor</defName>
-    <label>belt motor</label>
-    <description>Drives the conveyor line it faces. Draws 20 W plus the line's per-tile power while driving, 5 W otherwise. If several motors face one line, the first powered one drives it.</description>
-    <thingClass>ConveyorBelts.Building_BeltMotor</thingClass>
-    <tickerType>Normal</tickerType>
-    <graphicData>
-      <texPath>ConveyorBelts/Motor</texPath>
-    </graphicData>
-    <uiIconPath>ConveyorBelts/Motor_north</uiIconPath>
     <comps>
       <li Class="CompProperties_Power">
         <compClass>CompPowerTrader</compClass>
@@ -44,84 +34,61 @@
       </li>
     </comps>
   </ThingDef>
-  <ThingDef ParentName="CB_MachineBase">
-    <defName>CB_InputPort</defName>
-    <label>input port</label>
-    <description>Holds one stack. Haulers bring it the items allowed in its Port tab (nothing by default). While powered it puts the stack onto adjacent belts that don't point into it, a belt's max stack at a time, taking turns between several belts. Draws 50 W.</description>
-    <thingClass>ConveyorBelts.Building_InputPort</thingClass>
-    <tickerType>Normal</tickerType>
+
+  <ThingDef ParentName="CB_MotorBase">
+    <defName>CB_BeltMotor</defName>
+    <label>belt motor</label>
+    <description>Drives the conveyor line it faces: 1.5 tiles/s, stacks of 10. 20 W plus 5 W per tile and 25 W per open port.</description>
     <graphicData>
-      <texPath>ConveyorBelts/InputPort</texPath>
+      <texPath>ConveyorBelts/Motor</texPath>
     </graphicData>
-    <uiIconPath>ConveyorBelts/InputPort_north</uiIconPath>
-    <surfaceType>Item</surfaceType>
-    <inspectorTabs>
-      <li>ConveyorBelts.ITab_Port</li>
-    </inspectorTabs>
-    <building>
-      <maxItemsInCell>1</maxItemsInCell>
-      <preventDeteriorationOnTop>true</preventDeteriorationOnTop>
-      <storageGroupTag>CB_InputPort</storageGroupTag>
-      <fixedStorageSettings>
-        <filter>
-          <disallowNotEverStorable>true</disallowNotEverStorable>
-          <categories>
-            <li>Root</li>
-          </categories>
-        </filter>
-      </fixedStorageSettings>
-      <defaultStorageSettings>
-        <priority>Normal</priority>
-      </defaultStorageSettings>
-    </building>
-    <comps>
-      <li Class="CompProperties_Power">
-        <compClass>CompPowerTrader</compClass>
-        <basePowerConsumption>50</basePowerConsumption>
-        <shortCircuitInRain>false</shortCircuitInRain>
+    <uiIconPath>ConveyorBelts/Motor_north</uiIconPath>
+    <costList>
+      <Steel>10</Steel>
+      <ComponentIndustrial>1</ComponentIndustrial>
+    </costList>
+    <modExtensions>
+      <li Class="ConveyorBelts.MotorTierExtension">
+        <tier>0</tier>
       </li>
-    </comps>
+    </modExtensions>
   </ThingDef>
-  <ThingDef ParentName="CB_MachineBase">
-    <defName>CB_PusherPort</defName>
-    <label>pusher port</label>
-    <description>Moves items from the cell behind it to the cell in front, one stack at a time and only what the front can take: from a belt, shelves, stockpiles, containers or a fermenting barrel, onto a belt or into storage, graves, anything that takes fuel, fermenting barrels (wort) and construction frames. Holds nothing itself and moves only the items allowed in its Port tab. Draws 50 W.</description>
-    <thingClass>ConveyorBelts.Building_PusherPort</thingClass>
-    <tickerType>Normal</tickerType>
+
+  <ThingDef ParentName="CB_MotorBase">
+    <defName>CB_BeltMotor_Fast</defName>
+    <label>fast belt motor</label>
+    <description>Drives the conveyor line it faces: 3 tiles/s, stacks of 25. 20 W plus 10 W per tile and 25 W per open port.</description>
     <graphicData>
-      <texPath>ConveyorBelts/PusherPort</texPath>
+      <texPath>ConveyorBelts/Motor_Fast</texPath>
     </graphicData>
-    <uiIconPath>ConveyorBelts/PusherPort_north</uiIconPath>
-    <inspectorTabs>
-      <li>ConveyorBelts.ITab_Port</li>
-    </inspectorTabs>
-    <comps>
-      <li Class="CompProperties_Power">
-        <compClass>CompPowerTrader</compClass>
-        <basePowerConsumption>50</basePowerConsumption>
-        <shortCircuitInRain>false</shortCircuitInRain>
+    <uiIconPath>ConveyorBelts/Motor_Fast_north</uiIconPath>
+    <costList>
+      <Steel>20</Steel>
+      <ComponentIndustrial>2</ComponentIndustrial>
+    </costList>
+    <modExtensions>
+      <li Class="ConveyorBelts.MotorTierExtension">
+        <tier>1</tier>
       </li>
-    </comps>
+    </modExtensions>
   </ThingDef>
-  <ThingDef ParentName="CB_MachineBase">
-    <defName>CB_OutputPort</defName>
-    <label>output port</label>
-    <description>Takes the stacks a belt delivers into it and puts them on the cell it faces, merging with a stack of the same item there. If that cell can't take the item it either holds it (the belt backs up) or spills it nearby, as set in its Port tab. Draws 50 W.</description>
-    <thingClass>ConveyorBelts.Building_OutputPort</thingClass>
-    <tickerType>Normal</tickerType>
+
+  <ThingDef ParentName="CB_MotorBase">
+    <defName>CB_BeltMotor_Express</defName>
+    <label>express belt motor</label>
+    <description>Drives the conveyor line it faces: 6 tiles/s, stacks of 75. 20 W plus 20 W per tile and 25 W per open port.</description>
     <graphicData>
-      <texPath>ConveyorBelts/OutputPort</texPath>
+      <texPath>ConveyorBelts/Motor_Express</texPath>
     </graphicData>
-    <uiIconPath>ConveyorBelts/OutputPort_north</uiIconPath>
-    <inspectorTabs>
-      <li>ConveyorBelts.ITab_Port</li>
-    </inspectorTabs>
-    <comps>
-      <li Class="CompProperties_Power">
-        <compClass>CompPowerTrader</compClass>
-        <basePowerConsumption>50</basePowerConsumption>
-        <shortCircuitInRain>false</shortCircuitInRain>
+    <uiIconPath>ConveyorBelts/Motor_Express_north</uiIconPath>
+    <costList>
+      <Steel>30</Steel>
+      <ComponentIndustrial>4</ComponentIndustrial>
+    </costList>
+    <modExtensions>
+      <li Class="ConveyorBelts.MotorTierExtension">
+        <tier>2</tier>
       </li>
-    </comps>
+    </modExtensions>
   </ThingDef>
 </Defs>
