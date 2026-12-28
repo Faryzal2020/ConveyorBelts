@@ -34,7 +34,7 @@ namespace ConveyorBelts
                 icon = selectLineIcon,
                 action = () => SelectLine(belt),
             };
-            foreach (var g in belt.ConfigGizmos()) yield return g;
+            if (belt.Configurable) foreach (var g in belt.ConfigGizmos()) yield return g;
         }
 
         /// <summary>

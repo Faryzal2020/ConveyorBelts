@@ -118,7 +118,7 @@ namespace ConveyorBelts
         {
             if (!Spawned) return;
             var map = Map;
-            for (var side = PortSide.Left; side <= PortSide.Right; side++)
+            for (var side = PortSide.Left; Configurable && side <= PortSide.Right; side++)
             {
                 var p = Port(side);
                 if (!p.Auto) continue;
@@ -134,12 +134,12 @@ namespace ConveyorBelts
                 p.Whitelist = !info.AllowAll;
             }
             var f = CellOf(PortSide.Front);
-            frontMachine = f.InBounds(map) && Comp.BeltAt(f) == null && PortMachines.Takes(f, map);
+            frontMachine = FrontPortAllowed && f.InBounds(map) && Comp.BeltAt(f) == null && PortMachines.Takes(f, map);
 
             // The tail: a port when what is behind gives items and its rule opens an input (storage always does).
             var bc = CellOf(PortSide.Back);
             var behind = MachineRoles.At(bc, map, out var source);
-            tailMachine = source != null && Comp.BeltAt(bc) == null && PortRules.TailOpens(behind, PortMachines.Gives(source));
+            tailMachine = Configurable && source != null && Comp.BeltAt(bc) == null && PortRules.TailOpens(behind, PortMachines.Gives(source));
             if (back.Auto) back.Whitelist = !(tailMachine && behind.AllowAll);
             PushSimFlags();
         }
@@ -147,7 +147,7 @@ namespace ConveyorBelts
         /// <summary>The player sets a side's mode: from now on it no longer follows its neighbour.</summary>
         public void SetMode(PortSide side, PortMode mode)
         {
-            if (side == PortSide.Front || side == PortSide.Back) return;   // the head is always an output, the tail an input
+            if (!Configurable || side == PortSide.Front || side == PortSide.Back) return;   // the head is always an output, the tail an input
             var p = Port(side);
             p.Mode = mode;
             p.Auto = false;
@@ -260,7 +260,7 @@ namespace ConveyorBelts
         /// An item waits at the head with no belt in front. A front port takes it (it came in through an input on this
         /// tile, or was already here when the machine was built); otherwise it is put on the cell in front.
         /// </summary>
-        internal void HandleEnd(long handle)
+        internal virtual void HandleEnd(long handle)
         {
             var comp = Comp;
             var thing = comp.Store.Get(handle);

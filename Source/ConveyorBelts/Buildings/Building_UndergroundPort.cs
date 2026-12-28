@@ -1,0 +1,92 @@
+using System.Collections.Generic;
+using ConveyorBelts.Sim;
+using RimWorld;
+using Verse;
+
+namespace ConveyorBelts
+{
+    /// <summary>
+    /// One end of an underground belt: the entrance or the exit (by its def). It is a belt tile with its ports
+    /// switched off, so it is part of the row it sits in; in the sim the linked entrance is a long tile whose front is
+    /// the exit (BeltSim.Tunnels.cs). The two ports are one thing: whatever removes one removes the other.
+    /// </summary>
+    public class Building_UndergroundPort : Building_Belt
+    {
+        public TunnelEnd End => UndergroundRules.EndOf(def);
+
+        public override bool Configurable => false;
+        protected override bool FrontPortAllowed => End == TunnelEnd.Exit;
+
+        /// <summary>The built partner, found by position; null while there is none.</summary>
+        public Building_UndergroundPort Partner => Spawned ? UndergroundRules.PartnerOf(this, out _) as Building_UndergroundPort : null;
+
+        /// <summary>The two ports are joined in the sim: items travel.</summary>
+        public bool Linked => Spawned && MapComponent_Belts.For(Map).Sim.TryGetTunnelPartner(Position.ToCell(), out _);
+
+        /// <summary>Buried tiles between the two ports; 0 while not linked.</summary>
+        public int Buried => Spawned ? MapComponent_Belts.For(Map).Sim.BuriedTiles(Position.ToCell()) : 0;
+
+        /// <summary>Work in the whole pair: both ports and every buried tile. A port alone: its own.</summary>
+        public float PairWork
+        {
+            get
+            {
+                var p = UndergroundRules.Props;
+                return Linked ? 2f * p.portWork + Buried * p.workPerTile : p.portWork;
+            }
+        }
+
+        public override void SpawnSetup(Map map, bool respawningAfterLoad)
+        {
+            base.SpawnSetup(map, respawningAfterLoad);
+            var sim = MapComponent_Belts.For(map).Sim;
+            sim.SetTunnelEnd(Position.ToCell(), End);
+            // Whichever port spawns second joins the two (also after a load, in either order).
+            var partner = Partner;
+            if (partner == null) return;
+            var entrance = End == TunnelEnd.Entrance ? this : partner;
+            var exit = End == TunnelEnd.Entrance ? partner : this;
+            sim.LinkTunnel(entrance.Position.ToCell(), exit.Position.ToCell());
+        }
+
+        /// <summary>An entrance hands on only into its tunnel: nothing ever leaves it over the ground.</summary>
+        internal override void HandleEnd(long handle)
+        {
+            if (End == TunnelEnd.Exit) base.HandleEnd(handle);
+        }
+
+        public override void Destroy(DestroyMode mode = DestroyMode.Vanish)
+        {
+            if (!Spawned || UndergroundRules.RemovingPair) { base.Destroy(mode); return; }
+            var comp = MapComponent_Belts.For(Map);
+            var partner = Partner;
+            var here = Position;
+            var cell = here.ToCell();
+            if (comp != null && comp.Sim.TryGetTunnelPartner(cell, out var other))
+            {
+                // The buried items come up before the tunnel goes: beside this port when it is being deconstructed
+                // (the colonist is here), otherwise at whichever end each one is nearer to.
+                var entrance = End == TunnelEnd.Entrance ? here : other.ToIntVec3();
+                var exit = End == TunnelEnd.Entrance ? other.ToIntVec3() : here;
+                int n = comp.Sim.BuriedTiles(cell);
+                var buried = new List<BeltItem>();
+                comp.Sim.UnlinkTunnel(cell, buried);
+                var one = new List<BeltItem>(1);
+                foreach (var it in buried)
+                {
+                    var at = mode == DestroyMode.Deconstruct ? here : it.Progress - 1f < n / 2f ? entrance : exit;
+                    one.Clear();
+                    one.Add(it);
+                    comp.DropItems(at, one);
+                }
+            }
+            UndergroundRules.RemovingPair = true;
+            try
+            {
+                base.Destroy(mode);
+                if (partner != null && !partner.Destroyed) partner.Destroy(mode);
+            }
+            finally { UndergroundRules.RemovingPair = false; }
+        }
+    }
+}

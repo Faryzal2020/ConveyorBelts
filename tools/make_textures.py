@@ -117,6 +117,29 @@ def tail_px(x, y):
         return edge if x in (92, 163) or y == 237 else plate
     return CLEAR
 
+# ---------------------------------------------------------------- underground ports (256)
+COVER, COVER_RIM, COVER_SLOT = rgb("#4b4f57"), rgb("#9aa0aa"), rgb("#16181b")
+
+def cover_px(x, y, top_half):
+    """A still plate over one half of the tile: the front (top) half for the entrance, the back (bottom) half for
+    the exit. A dark slot on the edge facing the open half is where items go under."""
+    lo, hi = (0, 127) if top_half else (128, 255)
+    if y < lo or y > hi or x < 16 or x > 239:
+        return CLEAR
+    if x < 22 or x > 233 or y < lo + 6 or y > hi - 6:
+        return COVER_RIM
+    mouth = (hi - 24 <= y <= hi - 6) if top_half else (lo + 6 <= y <= lo + 24)
+    if mouth and 44 <= x <= 211:
+        return COVER_SLOT
+    return COVER
+
+def under_icon_px(x, y, entrance):
+    """Blueprint / frame / ghost / tool icon: the cover with an arrow on it, plus the port's belt half."""
+    c = cover_px(x, y, entrance)
+    if c != CLEAR:
+        return WHITE if c == COVER and in_arrow_up(x, y, 127.5, 22 if entrance else 164, 70) else c
+    return belt_px(x, y, 0, 128, 255, "bottom") if entrance else belt_px(x, y, 0, 0, 127, "top")
+
 # ---------------------------------------------------------------- motors and UI icons (64)
 N = 64
 DIRS = ["north", "east", "south", "west"]
@@ -172,6 +195,11 @@ def main():
         for f in range(PORT_FRAMES):
             png(os.path.join(ROOT, "Port", name, "%d.png" % f), B, lambda x, y: port_px(x, y, f, colors))
     png(os.path.join(ROOT, "Port", "Tail", "0.png"), B, tail_px)
+    png(os.path.join(ROOT, "Underground", "Entrance", "0.png"), B, lambda x, y: cover_px(x, y, True))
+    png(os.path.join(ROOT, "Underground", "Exit", "0.png"), B, lambda x, y: cover_px(x, y, False))
+    png(os.path.join(ROOT, "Underground", "EntranceIcon.png"), B, lambda x, y: under_icon_px(x, y, True))
+    png(os.path.join(ROOT, "Underground", "ExitIcon.png"), B, lambda x, y: under_icon_px(x, y, False))
+    count += 4
     count += 2 + 2 * PORT_FRAMES
     for name, band in (("Motor", rgb("#E8C33A")), ("Motor_Fast", rgb("#D9483B")), ("Motor_Express", rgb("#3B7DD9"))):
         for i, dn in enumerate(DIRS):

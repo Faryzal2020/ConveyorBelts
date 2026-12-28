@@ -111,7 +111,8 @@ namespace ConveyorBelts
             var map = Map;
             if (!c.InBounds(map)) return TileAction.Refused;
             var belt = BeltAt(c, map);
-            if (belt != null) return belt.Rotation == rot ? TileAction.Skip : TileAction.Reorient;
+            // An underground port keeps its direction: a path along it skips the tile, any other is refused there.
+            if (belt != null) return belt.Rotation == rot ? TileAction.Skip : belt.Configurable ? TileAction.Reorient : TileAction.Refused;
             if (AlreadyPlanned(c, rot)) return TileAction.Skip;
             // Any other building or plan (walls, conduits, furniture, motors, ports, rock) blocks a belt; wall
             // attachments and floors may share the cell (BeltCellRules).

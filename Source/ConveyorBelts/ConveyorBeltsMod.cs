@@ -25,6 +25,8 @@ namespace ConveyorBelts
         static BeltDefFixups()
         {
             BeltGizmos.BeltDef.canGenerateDefaultDesignator = true;
+            UndergroundRules.EntranceDef.canGenerateDefaultDesignator = true;
+            UndergroundRules.ExitDef.canGenerateDefaultDesignator = true;
             int removed = 0;
             foreach (var cat in DefDatabase<DesignationCategoryDef>.AllDefs)
                 removed += cat.AllResolvedDesignators?.RemoveAll(d => d is Designator_Build b && !(d is Designator_BeltPath)

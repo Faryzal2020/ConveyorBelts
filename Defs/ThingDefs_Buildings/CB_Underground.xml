@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <!-- Underground belt ports. Placed as a pair by Designator_Underground; drawn by BeltRenderer (one belt half plus a
+       cover); the graphic here is the icon, blueprint and frame. Made of stone blocks (the kind is picked when placing). -->
+  <ThingDef Abstract="True" Name="CB_UndergroundPortBase" ParentName="BuildingBase">
+    <thingClass>ConveyorBelts.Building_UndergroundPort</thingClass>
+    <category>Building</category>
+    <drawerType>None</drawerType>
+    <graphicData>
+      <graphicClass>Graphic_Single</graphicClass>
+      <drawSize>(1,1)</drawSize>
+    </graphicData>
+    <building>
+      <isEdifice>false</isEdifice>
+      <isInert>true</isInert>
+      <canConstructInCorner>true</canConstructInCorner>
+    </building>
+    <altitudeLayer>Conduits</altitudeLayer>
+    <passability>Standable</passability>
+    <rotatable>true</rotatable>
+    <selectable>true</selectable>
+    <useHitPoints>true</useHitPoints>
+    <leaveResourcesWhenKilled>false</leaveResourcesWhenKilled>
+    <designationCategory>CB_Conveyors</designationCategory>
+    <!-- placed by the two-click Designator_Underground (CB_Conveyors specialDesignatorClasses) -->
+    <canGenerateDefaultDesignator>false</canGenerateDefaultDesignator>
+    <statBases>
+      <MaxHitPoints>120</MaxHitPoints>
+      <WorkToBuild>300</WorkToBuild>
+      <Flammability>0.5</Flammability>
+      <Beauty>-1</Beauty>
+    </statBases>
+    <stuffCategories>
+      <li>Stony</li>
+    </stuffCategories>
+    <costStuffCount>5</costStuffCount>
+    <costList>
+      <Steel>10</Steel>
+    </costList>
+  </ThingDef>
+
+  <ThingDef ParentName="CB_UndergroundPortBase">
+    <defName>CB_UndergroundEntrance</defName>
+    <label>underground belt entrance</label>
+    <description>Where a belt row goes below ground. Items travel hidden, at belt pace, to the exit in a straight line ahead. Part of the row: its motor drives the tunnel too, at three times the power per buried tile.</description>
+    <graphicData>
+      <texPath>ConveyorBelts/Underground/EntranceIcon</texPath>
+    </graphicData>
+    <uiIconPath>ConveyorBelts/Underground/EntranceIcon</uiIconPath>
+    <modExtensions>
+      <!-- The pair's numbers live here. Each buried tile adds steelPerTile steel, stuffPerTile stone blocks and
+           workPerTile work to the entrance, and costs the motor buriedWattsFactor times its per-tile watts. -->
+      <li Class="ConveyorBelts.UndergroundExtension">
+        <end>Entrance</end>
+        <maxBuried>16</maxBuried>
+        <steelPerTile>4</steelPerTile>
+        <stuffPerTile>4</stuffPerTile>
+        <workPerTile>150</workPerTile>
+        <portWork>300</portWork>
+        <buriedWattsFactor>3</buriedWattsFactor>
+      </li>
+    </modExtensions>
+  </ThingDef>
+
+  <ThingDef ParentName="CB_UndergroundPortBase">
+    <defName>CB_UndergroundExit</defName>
+    <label>underground belt exit</label>
+    <description>Where an underground belt comes back up. Takes items only from its tunnel and hands them on like a belt's head.</description>
+    <graphicData>
+      <texPath>ConveyorBelts/Underground/ExitIcon</texPath>
+    </graphicData>
+    <uiIconPath>ConveyorBelts/Underground/ExitIcon</uiIconPath>
+    <modExtensions>
+      <li Class="ConveyorBelts.UndergroundExtension">
+        <end>Exit</end>
+      </li>
+    </modExtensions>
+  </ThingDef>
+</Defs>

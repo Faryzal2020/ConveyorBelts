@@ -15,6 +15,15 @@ namespace ConveyorBelts
     {
         BeltPort front = new BeltPort(false), left = new BeltPort(true), right = new BeltPort(true), back = new BeltPort(true);
 
+        /// <summary>
+        /// False on underground ports: no side or tail ports ever open, the direction is fixed, and there are no Config,
+        /// Copy or Paste commands.
+        /// </summary>
+        public virtual bool Configurable => true;
+
+        /// <summary>May the head become a front port when it faces a machine?</summary>
+        protected virtual bool FrontPortAllowed => true;
+
         public BeltPort Port(PortSide s) => s == PortSide.Left ? left : s == PortSide.Right ? right : s == PortSide.Back ? back : front;
 
         /// <summary>The map direction the given side of this belt faces.</summary>
@@ -54,7 +63,7 @@ namespace ConveyorBelts
         /// <summary>Turns the belt in place: its items stay on the tile and every port stays on its side.</summary>
         public void SetDirection(Rot4 rot)
         {
-            if (Rotation == rot) return;
+            if (!Configurable || Rotation == rot) return;
             var old = Rotation;
             Rotation = rot;
             if (!Spawned) return;

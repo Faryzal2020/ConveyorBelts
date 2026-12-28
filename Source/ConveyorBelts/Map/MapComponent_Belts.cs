@@ -24,7 +24,7 @@ namespace ConveyorBelts
 
         public MapComponent_Belts(Map map) : base(map)
         {
-            Sim = new BeltSim(this) { RequireMotors = true };
+            Sim = new BeltSim(this) { RequireMotors = true, BuriedWattsFactor = UndergroundRules.Props.buriedWattsFactor };
             Store = new BeltItemStore(map);
         }
 

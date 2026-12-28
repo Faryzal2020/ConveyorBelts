@@ -28,13 +28,13 @@ namespace ConveyorBelts
         static readonly List<Row> rows = new List<Row>();
         static Map rowsMap;
 
-        static void ForcePower(Thing t, bool on)
+        internal static void ForcePower(Thing t, bool on)
         {
             var pw = t?.TryGetComp<CompPowerTrader>();
             if (pw != null) pw.PowerOn = on;
         }
 
-        static Thing Building(Map map, string defName, IntVec3 cell, Rot4 rot)
+        internal static Thing Building(Map map, string defName, IntVec3 cell, Rot4 rot)
         {
             var def = DefDatabase<ThingDef>.GetNamed(defName);
             var t = ThingMaker.MakeThing(def, def.MadeFromStuff ? GenStuff.DefaultStuffFor(def) : null);
@@ -44,9 +44,9 @@ namespace ConveyorBelts
 
         static string ShelfDef => DefDatabase<ThingDef>.GetNamedSilentFail("ShelfSmall") != null ? "ShelfSmall" : "Shelf";
 
-        static Thing Shelf(Map map, IntVec3 cell) => Building(map, ShelfDef, cell, Rot4.North);
+        internal static Thing Shelf(Map map, IntVec3 cell) => Building(map, ShelfDef, cell, Rot4.North);
 
-        static void Put(Map map, IntVec3 cell, ThingDef def, int n)
+        internal static void Put(Map map, IntVec3 cell, ThingDef def, int n)
         {
             var t = ThingMaker.MakeThing(def);
             t.stackCount = n;
@@ -55,7 +55,7 @@ namespace ConveyorBelts
         }
 
         /// <summary>len east-heading belts from start, with a powered motor of the given def behind the first tile.</summary>
-        static List<Building_Belt> Line(Map map, IntVec3 start, int len, string motorDef = "CB_BeltMotor", bool motorBeside = false)
+        internal static List<Building_Belt> Line(Map map, IntVec3 start, int len, string motorDef = "CB_BeltMotor", bool motorBeside = false)
         {
             var list = new List<Building_Belt>();
             for (int i = 0; i < len; i++)
