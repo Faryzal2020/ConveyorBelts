@@ -6,43 +6,30 @@ using Verse;
 
 namespace ConveyorBelts
 {
-    public class Building_Belt : Building
+    /// <summary>
+    /// One belt tile. It has a tail (where items come in) and a head (where they leave), and three ports that are
+    /// settings of the tile: front, left and right (see Building_Belt.Ports.cs for what they do). The tile is drawn by
+    /// BeltRenderer, not by the map mesh.
+    /// </summary>
+    public partial class Building_Belt : Building, IPortTabOwner
     {
-        /// <summary>Set by an in-place upgrade (Task 12): the belt leaves without unregistering or dropping items.</summary>
-        internal bool swappingOut = false;
+        BeltPort front = new BeltPort(false), left = new BeltPort(true), right = new BeltPort(true);
 
-        public int Tier => def.GetModExtension<BeltTierExtension>()?.tier ?? Tiers.Basic;
+        public BeltPort Port(PortSide s) => s == PortSide.Left ? left : s == PortSide.Right ? right : front;
+
+        /// <summary>The map direction the given side of this belt faces.</summary>
+        public Dir DirOf(PortSide s) => s.ToDir(Rotation.ToDir());
+
+        /// <summary>The cell next to the belt on the given side.</summary>
+        public IntVec3 CellOf(PortSide s) => Position + DirOf(s).ToRot4().FacingCell;
 
         public override void SpawnSetup(Map map, bool respawningAfterLoad)
         {
             base.SpawnSetup(map, respawningAfterLoad);
-            // AddBelt on a cell the sim already knows only changes direction and tier: the cell's items stay.
-            MapComponent_Belts.For(map).Sim.AddBelt(Position.ToCell(), Rotation.ToDir(), Tier);
-            if (!respawningAfterLoad) SwapOutOldBelts(map);
-        }
-
-        /// <summary>
-        /// In-place upgrade (PLAN.md §5.11): belts are not edifices, so neither the upgrade frame nor this
-        /// finished belt wiped the belt already on the cell (it kept running during construction). Remove it
-        /// now, refunded like vanilla deconstruction, without unregistering it from the sim or dropping its
-        /// items: the cell keeps its items and takes this belt's direction (the upgrade blueprint was placed
-        /// with the old belt's rotation) and tier.
-        /// </summary>
-        void SwapOutOldBelts(Map map)
-        {
-            List<Building_Belt> old = null;
-            foreach (var t in Position.GetThingList(map))
-                if (t is Building_Belt b && b != this && !b.swappingOut) (old ??= new List<Building_Belt>()).Add(b);
-            if (old == null) return;
-            bool playing = Current.ProgramState == ProgramState.Playing;
-            bool wasSelected = false;
-            foreach (var b in old)
-            {
-                wasSelected |= playing && Find.Selector.IsSelected(b);
-                b.swappingOut = true;
-                b.Destroy(DestroyMode.Deconstruct);
-            }
-            if (wasSelected && !Find.Selector.IsSelected(this)) Find.Selector.Select(this, playSound: false, forceDesignatorDeselect: false);
+            var comp = MapComponent_Belts.For(map);
+            comp.Sim.AddBelt(Position.ToCell(), Rotation.ToDir());
+            comp.RegisterBelt(this);
+            OnSpawned(respawningAfterLoad);
         }
 
         public override void DeSpawn(DestroyMode mode = DestroyMode.Vanish)
@@ -51,26 +38,24 @@ namespace ConveyorBelts
             var cell = Position;
             var comp = MapComponent_Belts.For(map);
             List<BeltItem> dropped = null;
-            if (!swappingOut && comp != null)
+            if (comp != null)
             {
                 dropped = new List<BeltItem>();
+                comp.UnregisterBelt(this);
                 comp.Sim.RemoveBelt(cell.ToCell(), dropped);
             }
             base.DeSpawn(mode);
             if (dropped != null && dropped.Count > 0) comp.DropItems(cell, dropped);
         }
 
-        /// <summary>
-        /// Vanilla 1.7 (WorkGiver_DeconstructForBlueprint) has pawns deconstruct any building under a blueprint that
-        /// can replace it before building that blueprint. For a belt that would drop its items and cut the line for
-        /// the whole upgrade, so a belt with a planned other-tier belt on its cell is not deconstructible: it keeps
-        /// running and Building_Belt.SpawnSetup swaps it out when the new belt is finished.
-        /// </summary>
-        public override AcceptanceReport DeconstructibleBy(Faction faction)
+        /// <summary>Turns the belt in place: its items stay on the tile and every port stays on its side.</summary>
+        public void SetDirection(Rot4 rot)
         {
-            if (Spawned && BeltGizmos.PlannedReplacement(this) is ThingDef planned)
-                return "CB_BeingUpgraded".Translate();
-            return base.DeconstructibleBy(faction);
+            if (Rotation == rot) return;
+            Rotation = rot;
+            if (!Spawned) return;
+            MapComponent_Belts.For(Map)?.Sim.SetBelt(Position.ToCell(), rot.ToDir());
+            OnTurned();
         }
 
         public override IEnumerable<Gizmo> GetGizmos()
@@ -100,8 +85,22 @@ namespace ConveyorBelts
             if (items.Length == 0) items.Append("CB_None".Translate());
 
             if (sb.Length > 0) sb.AppendLine();
-            sb.Append("CB_BeltInspect".Translate(("CB_Tier" + Tier).Translate(), tiles, state, items.ToString()));
+            sb.Append("CB_BeltInspect".Translate(tiles, state, items.ToString()));
             return sb.ToString();
+        }
+
+        public override void ExposeData()
+        {
+            base.ExposeData();
+            Scribe_Deep.Look(ref front, "portFront");
+            Scribe_Deep.Look(ref left, "portLeft");
+            Scribe_Deep.Look(ref right, "portRight");
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+            {
+                front ??= new BeltPort(false);
+                left ??= new BeltPort(true);
+                right ??= new BeltPort(true);
+            }
         }
     }
 }

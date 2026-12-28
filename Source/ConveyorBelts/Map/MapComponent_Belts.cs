@@ -31,6 +31,8 @@ namespace ConveyorBelts
         // Test-only state of the debug actions (never saved; per map, so it cannot leak into another save or map).
         internal readonly List<IntVec3> PerfLineStarts = new List<IntVec3>();
         internal bool PerfRefillOn;
+        /// <summary>Debug (perf layout): an item a belt would drop on one of these cells is destroyed instead.</summary>
+        internal readonly HashSet<IntVec3> PerfVoidEnds = new HashSet<IntVec3>();
         internal float? HeldTemp;
 
         readonly List<Building_BeltMotor> motors = new List<Building_BeltMotor>();
@@ -66,14 +68,38 @@ namespace ConveyorBelts
 
         void AddToSim(Building_BeltMotor m)
         {
-            Sim.AddMotor(m.Position.ToCell(), m.Facing);
+            Sim.AddMotor(m.Position.ToCell(), m.Facing, m.Tier);
             Sim.SetMotorPowered(m.Position.ToCell(), m.SimPowered);
         }
 
         public static MapComponent_Belts For(Map map) => map?.GetComponent<MapComponent_Belts>();
 
+        readonly Dictionary<IntVec3, Building_Belt> beltAt = new Dictionary<IntVec3, Building_Belt>();
+        readonly List<Building_Belt> allBelts = new List<Building_Belt>();
+
+        public void RegisterBelt(Building_Belt b)
+        {
+            if (beltAt.TryGetValue(b.Position, out var old) && old == b) return;
+            if (old != null) allBelts.Remove(old);
+            beltAt[b.Position] = b;
+            allBelts.Add(b);
+        }
+
+        public void UnregisterBelt(Building_Belt b)
+        {
+            if (!beltAt.TryGetValue(b.Position, out var cur) || cur != b) return;
+            beltAt.Remove(b.Position);
+            allBelts.Remove(b);
+            OnBeltUnregistered(b);
+        }
+
+        /// <summary>The spawned belt on the cell, or null.</summary>
+        public Building_Belt BeltAt(IntVec3 c) => beltAt.TryGetValue(c, out var b) ? b : null;
+
+        public IReadOnlyList<Building_Belt> AllBelts => allBelts;
+
         /// <summary>
-        /// Market value of everything this mod holds off-map on this map: items on belts plus Output Port buffers.
+        /// Market value of everything this mod holds off-map on this map: the items on belts.
         /// Fogged cells are skipped, like vanilla item wealth. Called by Patch_WealthItems.
         /// </summary>
         public float HeldItemsWealth()
@@ -86,16 +112,18 @@ namespace ConveyorBelts
                 var t = Store.Get(item.Handle);
                 if (t != null) sum += t.MarketValue * t.stackCount;
             }
-            var buildings = map.listerBuildings.allBuildingsColonist;
-            for (int i = 0; i < buildings.Count; i++)
-            {
-                if (buildings[i] is Building_OutputPort o && o.Buffer is Thing buffer && !o.Position.Fogged(map))
-                    sum += buffer.MarketValue * buffer.stackCount;
-            }
             return sum;
         }
 
         long IBeltHost.Split(long handle, int count) => Store.Split(handle, count);
+
+        /// <summary>The belt's front filter (asked by the sim only for belts whose front filter is not "everything").</summary>
+        bool IBeltHost.MayLeaveFront(Cell belt, long handle)
+        {
+            var b = BeltAt(belt.ToIntVec3());
+            var t = Store.Get(handle);
+            return b == null || t == null || b.Port(PortSide.Front).Allows(t);
+        }
 
         /// <summary>Puts t on the belt entering through fromSide. On refusal t is left untouched and unstored.</summary>
         public bool TryPutOnBelt(IntVec3 belt, Rot4 fromSide, Thing t)
@@ -117,6 +145,31 @@ namespace ConveyorBelts
             if (Sim.TryInsert(cell, from, handle, t.stackCount)) return true;
 
             // CanInsert agreed but TryInsert refused: undo.
+            Store.Take(handle);
+            if (wasSpawned) GenSpawn.Spawn(t, oldPos, map);
+            return false;
+        }
+
+        /// <summary>
+        /// Puts t on the centre of the belt tile, as a side input does. On refusal t is left untouched and unstored.
+        /// </summary>
+        public bool TryPutOnBeltCenter(IntVec3 belt, Rot4 fromSide, Thing t)
+        {
+            if (t == null || t.Destroyed) return false;
+            var cell = belt.ToCell();
+            if (!Sim.CanInsertCenter(cell) || t.stackCount > Sim.MaxStackAt(cell)) return false;
+
+            bool wasSpawned = t.Spawned;
+            IntVec3 oldPos = t.Position;
+            long handle = Store.Add(t);
+            if (handle < 0)
+            {
+                Log.Error($"[CB] could not store {t}");
+                if (wasSpawned && !t.Spawned && t.holdingOwner == null) GenSpawn.Spawn(t, oldPos, map);
+                return false;
+            }
+            if (Sim.TryInsertCenter(cell, fromSide.ToDir(), handle, t.stackCount)) return true;
+
             Store.Take(handle);
             if (wasSpawned) GenSpawn.Spawn(t, oldPos, map);
             return false;
@@ -167,6 +220,8 @@ namespace ConveyorBelts
             if (items == null) return;
             foreach (var it in items) DropHandle(cell, it.Handle);
         }
+
+        void OnBeltUnregistered(Building_Belt b) { }
 
         void DropHandle(IntVec3 cell, long handle)
         {

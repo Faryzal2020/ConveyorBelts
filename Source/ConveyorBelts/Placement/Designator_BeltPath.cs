@@ -12,10 +12,10 @@ namespace ConveyorBelts
     /// X-first (Q/E or middle-click flips to Z-first) path from BeltPath.Compute and clears the start. The designator stays
     /// selected. Right-click / Esc with a pending start clears only the start.
     /// </summary>
-    public abstract class Designator_BeltPath : Designator_Build
+    public class Designator_BeltPath : Designator_Build
     {
         /// <summary>What placing one path tile does (also decides the ghost colour).</summary>
-        public enum TileAction { Skip, Reorient, Replace, Build, Refused }
+        public enum TileAction { Skip, Reorient, Build, Refused }
 
         public IntVec3? pendingStart;
 
@@ -35,9 +35,9 @@ namespace ConveyorBelts
 
         readonly ThingDef beltDef;
 
-        protected Designator_BeltPath(ThingDef beltDef) : base(beltDef)
+        public Designator_BeltPath() : base(DefDatabase<ThingDef>.GetNamed("CB_Belt"))
         {
-            this.beltDef = beltDef;
+            beltDef = (ThingDef)entDef;
             // specialDesignatorClasses sets isOrder = true after construction. In 1.7 isOrder is only read by
             // Designator_PlantsCut (tree handling), so it changes nothing here and needs no reset.
         }
@@ -111,8 +111,7 @@ namespace ConveyorBelts
             var map = Map;
             if (!c.InBounds(map)) return TileAction.Refused;
             var belt = BeltAt(c, map);
-            if (belt != null && belt.def == beltDef)
-                return belt.Rotation == rot ? TileAction.Skip : TileAction.Reorient;
+            if (belt != null) return belt.Rotation == rot ? TileAction.Skip : TileAction.Reorient;
             if (AlreadyPlanned(c, rot)) return TileAction.Skip;
             // Any other building or plan (walls, conduits, furniture, motors, ports, rock) blocks a belt; wall
             // attachments and floors may share the cell (BeltCellRules).
@@ -120,7 +119,7 @@ namespace ConveyorBelts
             // godMode false keeps the "space occupied" checks; god mode still ignores the no-build edge.
             var report = GenConstruct.CanPlaceBlueprintAt(beltDef, c, rot, map, godMode: false, ignoreEdgeArea: DebugSettings.godMode);
             if (!report.Accepted) return TileAction.Refused;
-            return belt != null ? TileAction.Replace : TileAction.Build;
+            return TileAction.Build;
         }
 
         /// <summary>Places one tile; returns what it did.</summary>
@@ -131,17 +130,8 @@ namespace ConveyorBelts
             switch (action)
             {
                 case TileAction.Reorient:
-                {
-                    var belt = BeltAt(c, map);
-                    belt.Rotation = rot;
-                    MapComponent_Belts.For(map)?.Sim.SetBelt(c.ToCell(), rot.ToDir(), belt.Tier);
-                    map.mapDrawer.MapMeshDirty(c, (ulong)MapMeshFlagDefOf.Things | (ulong)MapMeshFlagDefOf.Buildings);
-                    // A pending other-tier upgrade on this cell follows the new direction.
-                    BeltGizmos.RotatePlans(c, map, rot);
+                    BeltAt(c, map).SetDirection(rot);
                     break;
-                }
-                case TileAction.Replace:
-                    // God mode: the new belt spawns on top and Building_Belt.SpawnSetup swaps the old one out.
                 case TileAction.Build:
                     if (DebugSettings.godMode) SpawnDirect(c, rot);
                     else PlaceBlueprint(c, rot);
@@ -247,29 +237,14 @@ namespace ConveyorBelts
         Graphic ghostOk, ghostRefused;
 
         /// <summary>
-        /// The belt texture, tinted and see-through. Vanilla ghosts use the EdgeDetect shader, which on the
-        /// square opaque belt texture shows only the tile outline, hiding the per-tile arrow.
+        /// The belt icon (it carries the direction arrow), tinted and see-through. Vanilla ghosts use the EdgeDetect
+        /// shader, which shows little more than the tile outline.
         /// </summary>
         Graphic GhostGraphic(bool refused)
         {
             ref Graphic g = ref refused ? ref ghostRefused : ref ghostOk;
-            return g ??= GraphicDatabase.Get<Graphic_Multi>(beltDef.graphicData.texPath, ShaderDatabase.Transparent,
+            return g ??= GraphicDatabase.Get<Graphic_Single>(beltDef.graphicData.texPath, ShaderDatabase.Transparent,
                 beltDef.graphicData.drawSize, refused ? CannotPlaceColor : CanPlaceColor);
         }
-    }
-
-    public class Designator_BeltPath_Basic : Designator_BeltPath
-    {
-        public Designator_BeltPath_Basic() : base(DefDatabase<ThingDef>.GetNamed("CB_Belt_Basic")) { }
-    }
-
-    public class Designator_BeltPath_Fast : Designator_BeltPath
-    {
-        public Designator_BeltPath_Fast() : base(DefDatabase<ThingDef>.GetNamed("CB_Belt_Fast")) { }
-    }
-
-    public class Designator_BeltPath_Express : Designator_BeltPath
-    {
-        public Designator_BeltPath_Express() : base(DefDatabase<ThingDef>.GetNamed("CB_Belt_Express")) { }
     }
 }

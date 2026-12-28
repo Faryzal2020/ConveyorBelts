@@ -19,7 +19,7 @@ namespace ConveyorBelts
             {
                 var c = cell.ToIntVec3();
                 if (!view.Contains(c) || fog.IsFogged(c)) continue;
-                if (!comp.Sim.TryGetBelt(cell, out var dir, out _)) continue;
+                if (!comp.Sim.TryGetBelt(cell, out var dir)) continue;
                 var t = comp.Store.Get(item.Handle);
                 if (t == null) continue;
                 var (dx, dz) = BeltSim.LocalPos(item.EnteredFrom, dir, item.Progress);

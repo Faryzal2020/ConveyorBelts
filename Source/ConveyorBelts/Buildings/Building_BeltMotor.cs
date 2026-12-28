@@ -20,6 +20,9 @@ namespace ConveyorBelts
 
         public Dir Facing => Rotation.ToDir();
 
+        /// <summary>The speed and stack limit this motor gives its line (Sim.Tiers).</summary>
+        public int Tier => def.GetModExtension<MotorTierExtension>()?.tier ?? Tiers.Basic;
+
         public override void SpawnSetup(Map map, bool respawningAfterLoad)
         {
             base.SpawnSetup(map, respawningAfterLoad);

@@ -6,7 +6,7 @@
   <supportedVersions>
     <li>1.7</li>
   </supportedVersions>
-  <description>Powered conveyor belts that move items between input, pusher and output ports.</description>
+  <description>Motor-driven conveyor belts with input and output ports built into every tile.</description>
   <modDependencies>
     <li>
       <packageId>brrainz.harmony</packageId>

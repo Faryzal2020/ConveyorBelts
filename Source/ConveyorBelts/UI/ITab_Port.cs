@@ -5,7 +5,7 @@ using Verse;
 namespace ConveyorBelts
 {
     /// <summary>
-    /// The single inspect tab of every port: a header plus the selected owner's sections. The window is as tall as its
+    /// The belt's Config tab: a header plus the selected owner's sections. The window is as tall as its
     /// content (each section declares its height), so there is no outer scrollbar to fight the filter panes for the
     /// mouse wheel; only on a screen too short for it does the content scroll.
     /// </summary>
@@ -22,7 +22,7 @@ namespace ConveyorBelts
         public ITab_Port()
         {
             size = new Vector2(Width, 560f);
-            labelKey = "CB_TabPort";
+            labelKey = "CB_TabConfig";
         }
 
         /// <summary>Sum of the owner's section heights plus the gaps between them, at the given content width.</summary>

@@ -8,13 +8,13 @@ namespace ConveyorBelts
         public ConveyorBeltsMod(ModContentPack content) : base(content)
         {
             new HarmonyLib.Harmony("faryzal2020.conveyorbelts").PatchAll(typeof(ConveyorBeltsMod).Assembly);
-            Log.Message("[ConveyorBelts] loaded v1");
+            Log.Message("[ConveyorBelts] loaded v2");
         }
     }
 
     /// <summary>
-    /// Belt defs have canGenerateDefaultDesignator=false in XML so the architect tab shows only the two-click
-    /// Designator_BeltPath_* buttons. But vanilla Ideo.MembersCanBuild refuses any def with that flag false
+    /// The belt def has canGenerateDefaultDesignator=false in XML so the architect tab shows only the two-click
+    /// Designator_BeltPath button. But vanilla Ideo.MembersCanBuild refuses any def with that flag false
     /// (unless a meme/style/precept lists it), so colonists of a non-classic ideoligion would never build belts.
     /// Once the designation categories have resolved their designators (that happens before static
     /// constructors run), set the flag back to true; any default Designator_Build that slipped in is removed.
@@ -24,7 +24,7 @@ namespace ConveyorBelts
     {
         static BeltDefFixups()
         {
-            foreach (var def in BeltGizmos.TierDefs) def.canGenerateDefaultDesignator = true;
+            BeltGizmos.BeltDef.canGenerateDefaultDesignator = true;
             int removed = 0;
             foreach (var cat in DefDatabase<DesignationCategoryDef>.AllDefs)
                 removed += cat.AllResolvedDesignators?.RemoveAll(d => d is Designator_Build b && !(d is Designator_BeltPath)

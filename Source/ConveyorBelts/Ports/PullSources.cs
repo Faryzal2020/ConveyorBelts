@@ -50,7 +50,7 @@ namespace ConveyorBelts
 
         /// <summary>The belt on cell when it points into the pusher (its Dir equals the pusher's facing).</summary>
         static bool BeltPointsIn(MapComponent_Belts comp, IntVec3 cell, Dir facing)
-            => comp != null && comp.Sim.TryGetBelt(cell.ToCell(), out var d, out _) && d == facing;
+            => comp != null && comp.Sim.TryGetBelt(cell.ToCell(), out var d) && d == facing;
 
         static bool Skip(Thing t, Map map, bool includeForbidden)
         {
@@ -66,21 +66,8 @@ namespace ConveyorBelts
             if (map == null || !cell.InBounds(map)) return result;
             var comp = MapComponent_Belts.For(map);
 
-            // 1. Belt pointing into the pusher: its front item, once at the tile's end.
-            if (BeltPointsIn(comp, cell, pusherFacing) && comp.Sim.TryGetEndItem(cell.ToCell(), out var end))
-            {
-                var t = comp.Store.Get(end.Handle);
-                if (!Skip(t, map, includeForbidden))
-                {
-                    long handle = end.Handle;
-                    result.Add(new PullCandidate
-                    {
-                        Thing = t, Available = end.Count, SourceLabel = BeltLabel,
-                        Take = n => n <= 0 ? null : comp.TakeFromBelt(cell, handle, n),
-                        PutBack = part => comp.ReturnToBelt(cell, handle, part),
-                    });
-                }
-            }
+            // A belt cell is only ever a belt: belts hand over to each other directly, never through a port.
+            if (comp != null && comp.Sim.TryGetBelt(cell.ToCell(), out _)) return result;
 
             var list = map.thingGrid.ThingsListAt(cell);
 
@@ -203,7 +190,7 @@ namespace ConveyorBelts
             return taken;
         }
 
-        internal static string BeltLabel => "CB_PusherBelt".Translate();
+        internal static string BeltLabel => "CB_Belt".Translate();
 
         /// <summary>The storage the cell belongs to (shelf, stockpile zone), or null.</summary>
         static string SpotLabel(IntVec3 cell, Map map)

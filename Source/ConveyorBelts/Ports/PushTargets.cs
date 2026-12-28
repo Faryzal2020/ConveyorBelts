@@ -62,7 +62,7 @@ namespace ConveyorBelts
 
             // 1. Belt: pointing anywhere but into the pusher. A belt cell is only ever a belt target (never the floor under it).
             var comp = MapComponent_Belts.For(map);
-            if (comp != null && comp.Sim.TryGetBelt(cell.ToCell(), out var beltDir, out _))
+            if (comp != null && comp.Sim.TryGetBelt(cell.ToCell(), out var beltDir))
             {
                 var fromSide = facing.Opposite();   // the side of the belt cell facing the pusher
                 if (beltDir != fromSide) yield return new BeltTarget(comp, cell, fromSide);

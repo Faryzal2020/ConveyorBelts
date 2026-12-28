@@ -4,8 +4,7 @@ using Verse;
 namespace ConveyorBelts
 {
     /// <summary>
-    /// Belts are surface-only (user rule, 2026-11-21): nothing is built on a belt cell except other belts (tier
-    /// upgrades), floors, power conduits and wall-mounted attachments (wall lamps). Underground belts will be a separate building.
+    /// Belts are surface-only (user rule, 2026-11-21): nothing is built on a belt cell except floors, power conduits and wall-mounted attachments (wall lamps). Underground belts will be a separate building.
     /// Used both ways: by the placement patch (nothing else onto a belt) and by Designator_BeltPath (no belt onto
     /// another building).
     /// </summary>

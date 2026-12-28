@@ -25,7 +25,7 @@ namespace ConveyorBelts
         static IntVec3 O(Map map)
         {
             if (originMapId == map.uniqueID) return origin;
-            var basic = DefDatabase<ThingDef>.GetNamed("CB_Belt_Basic");
+            var basic = DefDatabase<ThingDef>.GetNamed("CB_Belt");
             foreach (var c in GenRadial.RadialCellsAround(map.Center, 50f, true))
             {
                 var rect = new CellRect(c.x, c.z, AreaW, AreaH);
@@ -78,15 +78,15 @@ namespace ConveyorBelts
         static IntVec3 At(int dx, int dz) { var o = O(Find.CurrentMap); return new IntVec3(o.x + dx, 0, o.z + dz); }
 
         [DebugAction(Cat, "Test: path A basic X-first O to O+(5,5)", allowedGameStates = AllowedGameStates.PlayingOnMap)]
-        static void PathA() => RunPath<Designator_BeltPath_Basic>("path A", At(0, 0), At(5, 5));
+        static void PathA() => RunPath<Designator_BeltPath>("path A", At(0, 0), At(5, 5));
 
         [DebugAction(Cat, "Test: path B basic Z-first O+(8,0) to O+(13,5)", allowedGameStates = AllowedGameStates.PlayingOnMap)]
-        static void PathB() => RunPath<Designator_BeltPath_Basic>("path B", At(8, 0), At(13, 5), zFirst: true);
+        static void PathB() => RunPath<Designator_BeltPath>("path B", At(8, 0), At(13, 5), zFirst: true);
 
         [DebugAction(Cat, "Test: path with Q/E flip", allowedGameStates = AllowedGameStates.PlayingOnMap)]
         static void PathFlip()
         {
-            var des = Des<Designator_BeltPath_Basic>();
+            var des = Des<Designator_BeltPath>();
             Find.DesignatorManager.Select(des);
             try
             {
@@ -102,31 +102,25 @@ namespace ConveyorBelts
         }
 
         [DebugAction(Cat, "Test: path C basic same cell O+(16,0) twice rot East", allowedGameStates = AllowedGameStates.PlayingOnMap)]
-        static void PathC() => RunPath<Designator_BeltPath_Basic>("path C", At(16, 0), At(16, 0), rot: Rot4.East);
+        static void PathC() => RunPath<Designator_BeltPath>("path C", At(16, 0), At(16, 0), rot: Rot4.East);
 
         [DebugAction(Cat, "Test: re-place A X leg same rot", allowedGameStates = AllowedGameStates.PlayingOnMap)]
-        static void ReplaceSame() => RunPath<Designator_BeltPath_Basic>("re-place same", At(0, 0), At(4, 0));
+        static void ReplaceSame() => RunPath<Designator_BeltPath>("re-place same", At(0, 0), At(4, 0));
 
         [DebugAction(Cat, "Test: re-place A X leg reversed", allowedGameStates = AllowedGameStates.PlayingOnMap)]
-        static void ReplaceReversed() => RunPath<Designator_BeltPath_Basic>("re-place reversed", At(4, 0), At(0, 0));
+        static void ReplaceReversed() => RunPath<Designator_BeltPath>("re-place reversed", At(4, 0), At(0, 0));
 
         [DebugAction(Cat, "Test: re-place A X leg forward", allowedGameStates = AllowedGameStates.PlayingOnMap)]
-        static void ReplaceForward() => RunPath<Designator_BeltPath_Basic>("re-place forward", At(0, 0), At(4, 0));
-
-        [DebugAction(Cat, "Test: fast over path A", allowedGameStates = AllowedGameStates.PlayingOnMap)]
-        static void FastOverA() => RunPath<Designator_BeltPath_Fast>("fast over A", At(0, 0), At(5, 5));
-
-        [DebugAction(Cat, "Test: fast over path B (Z-first)", allowedGameStates = AllowedGameStates.PlayingOnMap)]
-        static void FastOverB() => RunPath<Designator_BeltPath_Fast>("fast over B", At(8, 0), At(13, 5), zFirst: true);
+        static void ReplaceForward() => RunPath<Designator_BeltPath>("re-place forward", At(0, 0), At(4, 0));
 
         [DebugAction(Cat, "Test: basic path reversed over O+(9..16,4)", allowedGameStates = AllowedGameStates.PlayingOnMap)]
-        static void ReversedRow4() => RunPath<Designator_BeltPath_Basic>("basic reversed row 4", At(16, 4), At(9, 4));
+        static void ReversedRow4() => RunPath<Designator_BeltPath>("basic reversed row 4", At(16, 4), At(9, 4));
 
         [DebugAction(Cat, "Test: spawn basic line O+(9..16,4) east with motor at O+(8,4)", allowedGameStates = AllowedGameStates.PlayingOnMap)]
         static void SpawnRow4()
         {
             var map = Find.CurrentMap;
-            var basic = DefDatabase<ThingDef>.GetNamed("CB_Belt_Basic");
+            var basic = DefDatabase<ThingDef>.GetNamed("CB_Belt");
             for (int dx = 9; dx <= 16; dx++) BeltGizmos.SpawnBelt(basic, At(dx, 4), Rot4.East, map, null);
             var motor = ThingMaker.MakeThing(DefDatabase<ThingDef>.GetNamed("CB_BeltMotor"));
             motor.SetFactionDirect(Faction.OfPlayer);
@@ -135,23 +129,23 @@ namespace ConveyorBelts
             Log.Message("[CB] spawned basic row O+(9..16,4) east, motor O+(8,4)");
         }
 
-        [DebugAction(Cat, "Test: express path over wall at O+(19,2)", allowedGameStates = AllowedGameStates.PlayingOnMap)]
-        static void ExpressOverWall()
+        [DebugAction(Cat, "Test: path over wall at O+(19,2)", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+        static void OverWall()
         {
             var wall = ThingMaker.MakeThing(ThingDefOf.Wall, ThingDefOf.Steel);
             wall.SetFaction(Faction.OfPlayer);
             GenSpawn.Spawn(wall, At(19, 2), Find.CurrentMap);
-            RunPath<Designator_BeltPath_Express>("express over wall", At(19, 0), At(19, 4));
+            RunPath<Designator_BeltPath>("over wall", At(19, 0), At(19, 4));
         }
 
-        [DebugAction(Cat, "Test: express path over conduit at O+(19,2)", allowedGameStates = AllowedGameStates.PlayingOnMap)]
-        static void ExpressOverConduit()
+        [DebugAction(Cat, "Test: path over conduit at O+(19,2)", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+        static void OverConduit()
         {
             var map = Find.CurrentMap;
             var conduit = ThingMaker.MakeThing(DefDatabase<ThingDef>.GetNamed("PowerConduit"));
             conduit.SetFaction(Faction.OfPlayer);
             GenSpawn.Spawn(conduit, At(19, 2), map);
-            RunPath<Designator_BeltPath_Express>("express over conduit", At(19, 0), At(19, 4));
+            RunPath<Designator_BeltPath>("over conduit", At(19, 0), At(19, 4));
             var c = At(19, 2);
             Log.Message($"[CB] conduit kept={c.GetThingList(map).Any(t => t.def.defName == "PowerConduit")} belt/plan there={BeltCellRules.HasBeltOrPlan(c, map)}");
         }
@@ -159,7 +153,7 @@ namespace ConveyorBelts
         [DebugAction(Cat, "Test: right-click with pending start", allowedGameStates = AllowedGameStates.PlayingOnMap)]
         static void RightClickPending()
         {
-            var des = Des<Designator_BeltPath_Basic>();
+            var des = Des<Designator_BeltPath>();
             Find.DesignatorManager.Select(des);
             try
             {
@@ -184,7 +178,7 @@ namespace ConveyorBelts
         [DebugAction(Cat, "Test: middle-click with pending start", allowedGameStates = AllowedGameStates.PlayingOnMap)]
         static void MiddleClickPending()
         {
-            var des = Des<Designator_BeltPath_Basic>();
+            var des = Des<Designator_BeltPath>();
             var prev = Event.current;
             Find.DesignatorManager.Select(des);
             try
@@ -245,8 +239,8 @@ namespace ConveyorBelts
             Log.Message($"[CB] tiles: {belts.Count} belts, sim belts={sim.BeltCount}");
             foreach (var b in belts)
             {
-                bool inSim = sim.TryGetBelt(b.Position.ToCell(), out var d, out var tier);
-                Log.Message($"[CB]   {Rel(b.Position, o)} {b.def.defName} rot={b.Rotation.ToStringHuman()} sim={(inSim ? d + "/t" + tier : "MISSING")}");
+                bool inSim = sim.TryGetBelt(b.Position.ToCell(), out var d);
+                Log.Message($"[CB]   {Rel(b.Position, o)} {b.def.defName} rot={b.Rotation.ToStringHuman()} sim={(inSim ? d.ToString() : "MISSING")}");
             }
             foreach (var t in map.listerThings.ThingsInGroup(ThingRequestGroup.Blueprint).Concat(map.listerThings.ThingsInGroup(ThingRequestGroup.BuildingFrame))
                          .Where(t => t.def.entityDefToBuild is ThingDef td && td.thingClass == typeof(Building_Belt))
@@ -269,7 +263,7 @@ namespace ConveyorBelts
         [DebugAction(Cat, "Test: ghost preview basic O+(17,2) to O+(21,6)", allowedGameStates = AllowedGameStates.PlayingOnMap)]
         static void GhostPreview()
         {
-            var des = Des<Designator_BeltPath_Basic>();
+            var des = Des<Designator_BeltPath>();
             Find.DesignatorManager.Select(des);
             des.DesignateSingleCell(At(17, 2));
             des.debugMouseCell = At(21, 6);
