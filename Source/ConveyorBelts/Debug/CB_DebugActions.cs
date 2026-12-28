@@ -88,6 +88,10 @@ namespace ConveyorBelts
                 if (rc != null) rot = $" rot={rc.RotProgressPct * 100f:0.00}%";
                 Log.Message($"[CB]   item ({cell.X},{cell.Z}) {t?.def.defName ?? "MISSING"} x{t?.stackCount ?? item.Count} (sim {item.Count}) p={item.Progress:0.000} from={item.EnteredFrom} id={item.Handle}{rot}");
             }
+            // Belts whose ports are not in their untouched, closed state.
+            foreach (var b in belts)
+                if (b.OpenPortCount > 0 || !b.Port(PortSide.Front).AllowsEverything || !b.Port(PortSide.Left).Auto || !b.Port(PortSide.Right).Auto)
+                    Log.Message($"[CB]   ports ({b.Position.x},{b.Position.z}) {b.Rotation.ToStringHuman()}: {CB_PortScenarios.PortText(b)}");
             // Rottable floor items near the belts (comparison baseline for the rot checks).
             if (belts.Count == 0) return;
             var area = CellRect.FromLimits(belts.Min(b => b.Position.x), belts.Min(b => b.Position.z),
@@ -304,7 +308,7 @@ namespace ConveyorBelts
                 {
                     var c = new IntVec3(x, 0, z);
                     foreach (var t in c.GetThingList(map).ToList())
-                        if (!(t is Pawn) && !t.Destroyed) t.Destroy();
+                        if (!(t is Pawn) && !t.Destroyed && t.def.destroyable) t.Destroy();
                     if (!c.GetTerrain(map).affordances.Contains(TerrainAffordanceDefOf.Light))
                         map.terrainGrid.SetTerrain(c, TerrainDefOf.Soil);
                     map.roofGrid.SetRoof(c, null);

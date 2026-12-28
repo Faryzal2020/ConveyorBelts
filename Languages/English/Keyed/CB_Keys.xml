@@ -36,6 +36,8 @@
   <CB_FilterResults>Results ({0})</CB_FilterResults>
   <CB_FilterAllowAll>Allow all</CB_FilterAllowAll>
   <CB_FilterDisallowAll>Disallow all</CB_FilterDisallowAll>
+  <CB_FilterBlockAll>Block all</CB_FilterBlockAll>
+  <CB_FilterUnblockAll>Unblock all</CB_FilterUnblockAll>
   <CB_FilterAllowed>Allowed ({0})</CB_FilterAllowed>
   <CB_FilterBlocked>Blocked ({0})</CB_FilterBlocked>
   <CB_FilterCategoryTag>category</CB_FilterCategoryTag>

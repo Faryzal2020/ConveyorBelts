@@ -428,6 +428,9 @@ namespace ConveyorBelts
 
         public override void FinalizeInit()
         {
+            // Everything on the map has spawned: belts can see their neighbours (front ports, auto sides) before the
+            // first frame is drawn. The first tick looks once more, in case something spawns later still.
+            for (int i = 0; i < allBelts.Count; i++) allBelts[i].RefreshNeighbours();
             if (savedItems == null) return;
             int restored = 0;
             foreach (var s in savedItems)

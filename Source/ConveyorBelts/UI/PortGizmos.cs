@@ -6,12 +6,12 @@ using Verse;
 
 namespace ConveyorBelts
 {
-    /// <summary>Gizmos and buffer handling shared by the ports: "open Port tab", copy/paste of a port's settings, buffer drop.</summary>
+    /// <summary>Belt gizmos: "open the Config tab", copy / paste of the port settings, and dropping a stack that has nowhere to go.</summary>
     public static class PortGizmos
     {
         static Texture2D tabIcon;
 
-        /// <summary>Opens the Port tab of the selected building.</summary>
+        /// <summary>Opens the Config tab of the selected belt.</summary>
         public static void OpenPortTab() => InspectPaneUtility.OpenTab(typeof(ITab_Port));
 
         public static Command_Action OpenTab()
@@ -19,7 +19,7 @@ namespace ConveyorBelts
             tabIcon ??= ContentFinder<Texture2D>.Get("ConveyorBelts/UI/TabPort");
             return new Command_Action
             {
-                defaultLabel = "CB_Settings".Translate(),
+                defaultLabel = "CB_Config".Translate(),
                 icon = tabIcon,
                 action = OpenPortTab,
             };

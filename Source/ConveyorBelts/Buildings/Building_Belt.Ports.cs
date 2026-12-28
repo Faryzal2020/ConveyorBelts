@@ -334,13 +334,75 @@ namespace ConveyorBelts
             return false;
         }
 
-        // ---- Config tab (UI) ----
+        // ---- Config tab ----
+
+        PortSide selectedSide = PortSide.Left;
+        List<PortTabSection> sections;
+
+        /// <summary>The direction whose filter the Config tab's editor shows (UI state, not saved).</summary>
+        public PortSide SelectedSide { get => selectedSide; set => selectedSide = value; }
+
+        /// <summary>The filter editor of the selected direction; its operations are what the tab's widgets call.</summary>
+        public Section_ItemFilter FilterSection
+        {
+            get { EnsureSections(); return (Section_ItemFilter)sections[1]; }
+        }
+
+        void EnsureSections()
+        {
+            sections ??= new List<PortTabSection>
+            {
+                new Section_PortCompass(this),
+                new Section_ItemFilter(() => Port(selectedSide).Filter, null,
+                    title: () => "CB_FilterOf".Translate(Section_PortCompass.SideLabel(selectedSide)),
+                    whitelist: () => Port(selectedSide).Whitelist,
+                    setWhitelist: v => Port(selectedSide).Whitelist = v,
+                    edited: () => Notify_PortEdited(selectedSide)),
+            };
+        }
 
         public IEnumerable<PortTabSection> TabSections
         {
-            get { yield break; }
+            get { EnsureSections(); return sections; }
         }
 
-        internal IEnumerable<Gizmo> ConfigGizmos() { yield break; }
+        /// <summary>"Filter: all", "Filter: none", "Filter: 3 items" or "Filter: all but 3".</summary>
+        public string FilterSummary(PortSide side)
+        {
+            var p = Port(side);
+            int n = p.Filter.AllowedDefCount;
+            if (p.Whitelist) return n == 0 ? "CB_FilterSummaryNone".Translate() : "CB_FilterSummaryN".Translate(n);
+            return n == 0 ? "CB_FilterSummaryAll".Translate() : "CB_FilterSummaryAllBut".Translate(n);
+        }
+
+        /// <summary>Turns the belt a quarter clockwise in place (the Config tab's Rotate button).</summary>
+        public void RotateClockwise() => SetDirection(Rotation.Rotated(RotationDirection.Clockwise));
+
+        /// <summary>All three directions' settings (copies), for copy / paste. A paste ends auto on both sides.</summary>
+        public BeltConfig Config
+        {
+            get => new BeltConfig { Front = front.Copy(), Left = left.Copy(), Right = right.Copy() };
+            set
+            {
+                if (value.Front == null || value.Left == null || value.Right == null) return;
+                front.CopyFrom(value.Front);
+                left.CopyFrom(value.Left);
+                right.CopyFrom(value.Right);
+                left.InputPending = right.InputPending = false;
+                if (Spawned) RefreshNeighbours();
+            }
+        }
+
+        internal IEnumerable<Gizmo> ConfigGizmos()
+        {
+            yield return PortGizmos.OpenTab();
+            foreach (var g in PortGizmos.CopyPaste(() => Config, c => Config = c)) yield return g;
+        }
+    }
+
+    /// <summary>A belt's port settings, copied and pasted together.</summary>
+    public struct BeltConfig
+    {
+        public BeltPort Front, Left, Right;
     }
 }

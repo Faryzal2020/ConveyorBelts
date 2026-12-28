@@ -97,10 +97,39 @@ namespace ConveyorBelts
             public TreeRow(ThingCategoryDef cat, ThingDef def, int depth) { Cat = cat; Def = def; Depth = depth; }
         }
 
-        public Section_ItemFilter(Func<ThingFilter> filter, Func<ThingFilter> fixedFilter)
+        // Optional (belt ports): a title, and a whitelist / blacklist switch for what the list means.
+        readonly Func<string> titleGetter;
+        readonly Func<bool> whitelistGetter;
+        readonly Action<bool> whitelistSetter;
+        readonly Action onEdited;
+
+        public Section_ItemFilter(Func<ThingFilter> filter, Func<ThingFilter> fixedFilter, Func<string> title = null,
+            Func<bool> whitelist = null, Action<bool> setWhitelist = null, Action edited = null)
         {
             filterGetter = filter;
             fixedGetter = fixedFilter;
+            titleGetter = title;
+            whitelistGetter = whitelist;
+            whitelistSetter = setWhitelist;
+            onEdited = edited;
+        }
+
+        /// <summary>True when the list is what is allowed (also when the section has no switch); false when it is what is blocked.</summary>
+        public bool IsWhitelist => whitelistGetter == null || whitelistGetter();
+
+        /// <summary>The whitelist / blacklist switch (what the radio buttons call).</summary>
+        public void SetWhitelist(bool whitelist)
+        {
+            if (whitelistSetter == null || whitelist == IsWhitelist) return;
+            whitelistSetter(whitelist);
+            Edited();
+        }
+
+        /// <summary>Every change to the list or the switch goes through here.</summary>
+        void Edited()
+        {
+            edits++;
+            onEdited?.Invoke();
         }
 
         /// <summary>The text in the search box. Non-blank switches the left pane to the result list.</summary>
@@ -282,7 +311,7 @@ namespace ConveyorBelts
             var f = Filter;
             foreach (var d in Candidates) f.SetAllow(d, true);
             SetSpecials(f, specialCandidates, true);
-            edits++;
+            Edited();
         }
 
         /// <summary>Disallows everything the filter allows.</summary>
@@ -292,7 +321,7 @@ namespace ConveyorBelts
             var all = new List<ThingDef>(f.AllowedThingDefs);
             foreach (var d in all) f.SetAllow(d, false);
             SetSpecials(f, ManagedSpecialFilters(), false);
-            edits++;
+            Edited();
         }
 
         /// <summary>Allows or disallows every listable def in cat and its subcategories.</summary>
@@ -300,7 +329,7 @@ namespace ConveyorBelts
         {
             if (cat == null) return;
             SetCategoryIn(Filter, cat, allow);
-            edits++;
+            Edited();
         }
 
         /// <summary>
@@ -331,7 +360,7 @@ namespace ConveyorBelts
             if (allow && !candidateSet.Contains(def)) return;
             f.SetAllow(def, allow);
             if (allow) SetSpecials(f, DefSpecials(def), true);
-            edits++;
+            Edited();
         }
 
         /// <summary>
@@ -392,7 +421,7 @@ namespace ConveyorBelts
                 }
                 else SetCategoryIn(f, r.Category, allow);
             }
-            edits++;
+            Edited();
         }
 
         /// <summary>Every allowed listable item, sorted by label. Cached; don't modify it.</summary>
@@ -464,7 +493,17 @@ namespace ConveyorBelts
 
             const float BtnW = 70f;
             Text.Anchor = TextAnchor.MiddleLeft;
-            Widgets.Label(new Rect(x, y, w - 2f * BtnW - 8f, 28f), "CB_FilterItems".Translate());
+            string title = titleGetter != null ? titleGetter() : (string)"CB_FilterItems".Translate();
+            if (whitelistGetter == null) Widgets.Label(new Rect(x, y, w - 2f * BtnW - 8f, 28f), title);
+            else
+            {
+                const float TitleW = 110f, RadioW = 112f;
+                Widgets.Label(new Rect(x, y, TitleW, 28f), title.Truncate(TitleW));
+                Text.Anchor = TextAnchor.UpperLeft;
+                bool wl = IsWhitelist;
+                if (Widgets.RadioButtonLabeled(new Rect(x + TitleW + 6f, y + 2f, RadioW, 24f), "CB_Whitelist".Translate(), wl)) pending = () => SetWhitelist(true);
+                if (Widgets.RadioButtonLabeled(new Rect(x + TitleW + RadioW + 18f, y + 2f, RadioW, 24f), "CB_Blacklist".Translate(), !wl)) pending = () => SetWhitelist(false);
+            }
             Text.Anchor = TextAnchor.UpperLeft;
             if (Widgets.ButtonText(new Rect(x + w - 2f * BtnW - 4f, y, BtnW, 28f), "CB_FilterAll".Translate())) pending = AllowAll;
             if (Widgets.ButtonText(new Rect(x + w - BtnW, y, BtnW, 28f), "CB_None".Translate())) pending = ClearAll;
@@ -585,7 +624,7 @@ namespace ConveyorBelts
             {
                 bool all = AllResultsAllowed();
                 if (Widgets.ButtonText(new Rect(pane.xMax - BtnW, pane.y, BtnW, PaneHeaderH - 4f),
-                                       (all ? "CB_FilterDisallowAll" : "CB_FilterAllowAll").Translate()))
+                                       (IsWhitelist ? (all ? "CB_FilterDisallowAll" : "CB_FilterAllowAll") : (all ? "CB_FilterUnblockAll" : "CB_FilterBlockAll")).Translate()))
                     pending = () => SetAllResults(!all);
             }
             var outR = PaneBody(pane);
@@ -656,7 +695,7 @@ namespace ConveyorBelts
         void DrawAllowed(Rect pane)
         {
             var list = AllowedDefs();
-            PaneHeader(pane, "CB_FilterAllowed".Translate(list.Count));
+            PaneHeader(pane, (IsWhitelist ? "CB_FilterAllowed" : "CB_FilterBlocked").Translate(list.Count));
             var outR = PaneBody(pane);
             if (list.Count == 0)
             {

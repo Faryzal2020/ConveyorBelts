@@ -199,7 +199,7 @@ namespace ConveyorBelts
 
         static Map CurMap() => Verse.Find.CurrentMap;
 
-        static string PortText(Building_Belt b)
+        internal static string PortText(Building_Belt b)
         {
             string Side(PortSide s)
             {
@@ -318,6 +318,80 @@ namespace ConveyorBelts
                 }
                 Log.Message(sb.ToString());
             }
+        }
+
+        /// <summary>
+        /// The Config tab's operations in the order a player would click them, on the last tile of row E (it holds
+        /// waiting items): side mode, a filter item, the blacklist switch, Rotate, then copy to row B's tile 3.
+        /// </summary>
+        [DebugAction(Cat, "Test: config ops", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+        static void ConfigOps()
+        {
+            var e = RowOf("E"); var b2 = RowOf("B");
+            if (e == null || b2 == null) { Log.Warning("[CB] no port scenarios on this map"); return; }
+            var belt = e.Belts[e.Belts.Count - 1];
+            var sim = MapComponent_Belts.For(rowsMap).Sim;
+            string State() => $"{belt.Port(PortSide.Left).Mode} auto={belt.Port(PortSide.Left).Auto} {belt.FilterSummary(PortSide.Left)} | rot={belt.Rotation.ToStringHuman()} items={sim.ItemsAt(belt.Position.ToCell()).Count}";
+            Log.Message($"[CB] config ops start: {State()}");
+            belt.SetMode(PortSide.Left, PortMode.Output);
+            Log.Message($"[CB] config ops after SetMode Output: {State()}");
+            belt.SelectedSide = PortSide.Left;
+            belt.FilterSection.SetItem(ThingDefOf.Steel, true);
+            Log.Message($"[CB] config ops after allowing steel: {State()}");
+            belt.FilterSection.SetWhitelist(false);
+            Log.Message($"[CB] config ops after blacklist: {State()}");
+            belt.RotateClockwise();
+            Log.Message($"[CB] config ops after Rotate: {State()} tile: {PortText(belt)}");
+            var target = b2.Belts[3];
+            target.Config = belt.Config;
+            Log.Message($"[CB] config ops pasted on row B tile 3: {PortText(target)}");
+            belt.SetDirection(Rot4.East);
+        }
+
+        [DebugAction(Cat, "Test: select row A tile 1 and open Config tab", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+        static void OpenConfigTab()
+        {
+            var a = RowOf("A");
+            if (a == null) return;
+            Verse.Find.Selector.ClearSelection();
+            Verse.Find.Selector.Select(a.Belts[1], playSound: false, forceDesignatorDeselect: false);
+            PortGizmos.OpenPortTab();
+            Log.Message($"[CB] selected {a.Belts[1]} gizmos: {string.Join(", ", a.Belts[1].GetGizmos().OfType<Command>().Select(g => g.Label))}");
+        }
+
+        static Building_BeltMotor MotorOf(Row r) => (r.Start + IntVec3.West).GetFirstThing<Building_BeltMotor>(rowsMap);
+
+        [DebugAction(Cat, "Test: upgrade row A motor to express", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+        static void UpgradeA()
+        {
+            var a = RowOf("A");
+            var m = a == null ? null : MotorOf(a);
+            if (m == null) return;
+            var sim = MapComponent_Belts.For(rowsMap).Sim;
+            Log.Message($"[CB] motor A before: {m.def.defName} gizmos [{string.Join(", ", MotorGizmos.For(m).OfType<Command>().Select(g => g.Label))}] stack {sim.MaxStackAt(a.Start.ToCell())}");
+            bool god = DebugSettings.godMode;
+            DebugSettings.godMode = true;
+            bool ok = MotorGizmos.ChangeTier(m, DefDatabase<ThingDef>.GetNamed("CB_BeltMotor_Express"));
+            DebugSettings.godMode = god;
+            var now = MotorOf(a);
+            ForcePower(now, true);
+            Log.Message($"[CB] motor A after (placed={ok}): {now?.def.defName} stack {sim.MaxStackAt(a.Start.ToCell())} tier {sim.LineTier(sim.LineIdAt(a.Start.ToCell()))}");
+        }
+
+        [DebugAction(Cat, "Test: plan upgrade of row B motor", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+        static void PlanUpgradeB()
+        {
+            var b = RowOf("B");
+            var m = b == null ? null : MotorOf(b);
+            if (m == null) return;
+            bool god = DebugSettings.godMode;
+            DebugSettings.godMode = false;
+            var fast = DefDatabase<ThingDef>.GetNamed("CB_BeltMotor_Fast");
+            bool ok = MotorGizmos.ChangeTier(m, fast);
+            bool again = MotorGizmos.ChangeTier(m, fast);
+            DebugSettings.godMode = god;
+            var plans = m.Position.GetThingList(rowsMap).Where(t => t.def.IsBlueprint || t.def.IsFrame).Select(t => t.def.defName);
+            Log.Message($"[CB] motor B plan: placed={ok} second click placed={again} on cell: [{string.Join(", ", plans)}] motor still {m.def.defName} spawned={m.Spawned}");
         }
 
         /// <summary>Steel and wood everywhere on the map (spawned stacks, belt items, pawn inventories and carried things).</summary>
