@@ -106,6 +106,7 @@ namespace ConveyorBelts
             if (comp == null || !comp.Sim.AdjacentBeltDirs(Position.ToCell()).Any())
                 rotate.Disable("CB_RotateMotorNoBelts".Translate());
             yield return rotate;
+            foreach (var g in MotorGizmos.For(this)) yield return g;
         }
 
         void RotateToNextBelt()
