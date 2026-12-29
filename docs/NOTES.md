@@ -80,8 +80,8 @@ All belt and port art is 256×256, drawn for a belt heading **north**; the code 
 
 | Folder under `Textures/ConveyorBelts/` | Frames | Paints |
 |---|---|---|
-| `Belt/Tail_End/`, `Belt/Tail_Mid/` | `0.png`…`3.png` | the back half of the tile (bottom half of the image) |
-| `Belt/Head_End/`, `Belt/Head_Mid/` | `0.png`…`3.png` | the front half (top half of the image) |
+| `Belt/Tail_End/`, `Belt/Tail_Mid/` | `0.png`…`7.png` | the back half of the tile (bottom half of the image) |
+| `Belt/Head_End/`, `Belt/Head_Mid/` | `0.png`…`7.png` | the front half (top half of the image) |
 | `Port/Output/` | `0.png`…`7.png` | side outputs and the front port: the arm, drawn as the **front** port (at rest over the centre, out to the top edge, back) |
 | `Port/Input/` | `0.png`…`7.png` | side inputs: the same motion, its own art |
 | `Port/Tail/` | `0.png` | the tail port: one still frame at the belt's back (bottom) edge, no arm |
@@ -90,7 +90,7 @@ All belt and port art is 256×256, drawn for a belt heading **north**; the code 
 | `Underground/Exit/` | `0.png` | the exit's cover: over the back half (bottom half of the image); the head belt set shows on the other half |
 | `Underground/EntranceIcon.png`, `ExitIcon.png` | | blueprint, frame and ghost of each port; the entrance icon is also the tool's icon |
 
-One loop of a belt set moves the pattern by one segment; a tile is 6 segments. A folder may hold more or fewer frames (numbered from 0 without gaps); the code uses what it finds. The files in the repo are placeholders from `python3 -I tools/make_textures.py`; replace them file for file.
+One loop of a belt set moves the pattern by one segment; a tile is 5 segments. A folder may hold more or fewer frames (numbered from 0 without gaps); the code uses what it finds. The files in the repo are placeholders from `python3 -I tools/make_textures.py`; replace them file for file.
 
 ## Build and test
 

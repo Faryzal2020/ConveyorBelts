@@ -2,12 +2,12 @@
 """Generate ConveyorBelts placeholder textures (stdlib only). Run: python3 -I tools/make_textures.py
 
 Belt and port art is 256x256, authored for a belt heading north (up) and rotated in code:
-  Belt/Tail_End, Belt/Tail_Mid   back half of the tile (rows 128..255), 4 frames each
-  Belt/Head_End, Belt/Head_Mid   front half of the tile (rows 0..127), 4 frames each
+  Belt/Tail_End, Belt/Tail_Mid   back half of the tile (rows 128..255), 8 frames each
+  Belt/Head_End, Belt/Head_Mid   front half of the tile (rows 0..127), 8 frames each
   Port/Output, Port/Input        the arm, 8 frames each: at rest over the centre, out to the top edge, and back
                                  (drawn as the front port; outputs and inputs differ by colour only)
   Port/Tail                      one still frame: the tail port, a plate on the back (bottom) edge
-One loop of a belt set moves the slats by one segment; a tile is 6 segments.
+One loop of a belt set moves the slats by one segment; a tile is 5 segments.
 Replace any file with real art of the same name and size; nothing else needs to change.
 """
 import os, struct, zlib
@@ -33,9 +33,9 @@ def rgb(h, a=255):
 
 # ---------------------------------------------------------------- belts (256)
 B = 256
-SEGMENTS = 6
+SEGMENTS = 5
 PITCH = B / SEGMENTS
-FRAMES = 4
+FRAMES = 8
 RAIL, RAIL_EDGE = rgb("#2f3237"), rgb("#1d1f22")
 SURFACE, SLAT = rgb("#6a6f78"), rgb("#454950")
 ROLLER, ROLLER_HI = rgb("#3a3d43"), rgb("#8d929b")

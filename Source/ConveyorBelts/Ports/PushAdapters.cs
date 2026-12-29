@@ -13,7 +13,7 @@ namespace ConveyorBelts
     {
         public static readonly IPushAdapter[] All =
         {
-            new FrameAdapter(), new RefuelableAdapter(), new BarrelAdapter(),
+            new FrameAdapter(), new RefuelableAdapter(), new BarrelAdapter(), new CEAmmoAdapter(),
         };
     }
 
